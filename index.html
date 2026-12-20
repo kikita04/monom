@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.3</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -69,8 +69,13 @@ nav{display:flex;flex-direction:column;gap:4px}nav button{font-size:12px}
 #swap{color:#ffe4a9}nav button{padding:8px 10px}
 @media(orientation:portrait){#arsenal{grid-template-columns:1fr}#target{top:calc(var(--top) + 166px)}#rack button{padding:10px 1px}}
 @media(max-height:350px){#armory{padding:7px 15px}#jump{bottom:calc(var(--bt) + 32px)}nav button{padding:5px 8px}#target{font-size:10px}}
+#aim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;border:2px solid white;box-shadow:0 0 3px #103645,inset 0 0 3px #103645;pointer-events:none;z-index:1}
+#aim:after{content:"";position:absolute;inset:7px;background:white;border-radius:50%;box-shadow:0 0 2px black}
+#aim.ready{border-color:#ffdc55}#aim.ready:after{background:#ffdc55}
+body:has(dialog[open]) #aim,body.gallery #aim{display:none}
+#attack{padding:0;font-size:14px}
 </style>
-<canvas id="v"></canvas><canvas id="impact" style="pointer-events:none"></canvas>
+<canvas id="v"></canvas><div id="aim" hidden></div><canvas id="impact" style="pointer-events:none"></canvas>
 <header><small>MONOM　/　01</small><b>風わたる草原</b><div id="hud"></div><br><span id="count"><i>◆</i>　光のかけら　0 / 6</span></header>
 <button id="view">顔を見る</button><nav><button id="style">武器</button><button id="swap">持ち替え</button> <button id="build">無属性</button></nav>
 <div id="target" hidden></div><button id="attack">攻撃</button>
@@ -193,7 +198,9 @@ let shadow=ball(null,shade,0,-.013,0,.91,.013,.49)
 let running=false,t=0,phase=0,j=-1,closeup=false,yaw=0,tilt=.27,port=false
 const $=id=>document.getElementById(id),stick=$('stick'),jump=$('jump'),view=$('view'),hint=$('hint')
 let dx=0,dy=0,joy=null,look=null,lx,ly,keys={},stamp=6
-let menuRedraw=true,hold=null,queued=false;function release(){hold=null;queued=false;joy=look=null;dx=dy=0;keys={};stick.firstChild.style.transform=''}
+let drawing=null,drawTime=0,dragX=0,dragY=0
+function cancelDraw(){drawing=null;drawTime=0}
+let menuRedraw=true,hold=null,queued=false;function release(){cancelDraw();hold=null;queued=false;joy=look=null;dx=dy=0;keys={};stick.firstChild.style.transform=''}
 function resize(){
  release();port=c.clientWidth<c.clientHeight
  e.setHardwareScalingLevel(1/Math.min(1.65,devicePixelRatio,Math.sqrt(1450000/(c.clientWidth*c.clientHeight))))
@@ -209,15 +216,15 @@ stick.onpointerdown=q=>{if(closeup)view.click();if(joy===null){joy=q.pointerId;s
 stick.onpointermove=move
 stick.onlostpointercapture=q=>{if(joy===q.pointerId){dx=dy=0;joy=null;stick.firstChild.style.transform=''}}
 c.onpointerdown=q=>{if(look===null){look=q.pointerId;c.setPointerCapture(look);lx=q.clientX;ly=q.clientY}}
-c.onpointermove=q=>{if(look===q.pointerId){yaw+=(q.clientX-lx)*(port?.0105:.007);tilt=Math.max(.04,Math.min(1,tilt+(q.clientY-ly)*.005));lx=q.clientX;ly=q.clientY}}
+c.onpointermove=q=>{if(look===q.pointerId){panAim(q.clientX-lx,q.clientY-ly);lx=q.clientX;ly=q.clientY}}
 c.onlostpointercapture=q=>{if(q.pointerId===look)look=null}
 jump.onpointerdown=()=>{if(closeup)view.click();if(j<0)j=0}
-onkeydown=q=>{keys[q.code]=1;if(q.code==='Space'&&!q.repeat)jump.onpointerdown()}
-onkeyup=q=>delete keys[q.code]
+onkeydown=q=>{if(q.code==="KeyF"&&mode===7){if(!q.repeat)beginDraw("key");return}keys[q.code]=1;if(q.code==='Space'&&!q.repeat)jump.onpointerdown()}
+onkeyup=q=>{delete keys[q.code];if(q.code==="KeyF")finishDraw("key")}
 let prev
-view.onclick=()=>{
+view.onclick=()=>{cancelDraw();
  if(closeup){[yaw,tilt]=prev}else{prev=[yaw,tilt];yaw=root.rotation.y;tilt=.06}
- closeup=!closeup;view.textContent=closeup?'草原に戻る':'顔を見る'
+ closeup=!closeup;$('aim').hidden=closeup||mode<7;view.textContent=closeup?'草原に戻る':'顔を見る'
 }
 let seed=946,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const {sin,cos,hypot}=Math
@@ -329,7 +336,7 @@ function step(dt,air){
  cam.alpha=-pi/2-yaw;cam.beta=pi/2-tilt
  cam.radius=closeup?(port?7:4.9):(port?15.2:11.9)-punch
  cam.fov=closeup?.8:(port?1.14:.95)
- cam.target.set(p.x,(closeup?1.7:port?3.1:2.64)+air*.8,p.z)
+ cam.target.set(p.x,cameraHeight(),p.z)
  for(let o of hideables){
   let x=o.x-p.x,z=o.z-p.z,l=-x*sin(yaw)-z*cos(yaw)
   let visible=!(l>0&&l<cam.radius+2&&Math.abs(x*cos(yaw)-z*sin(yaw))<o.r+2.45)
@@ -348,10 +355,10 @@ const weapons=[
  ['片手剣',65,0,20,65,'斬撃','左右の斬撃から、3撃目で強く斬り下ろす。'],
  ['双剣',40,0,15,95,'連斬','短い間隔で左右の刃を交互に振る。'],
  ['大剣',95,0,45,10,'重斬','振りかぶって正面を広く薙ぎ払う。'],
- ['大鎌',55,10,60,25,'旋刈','回転しながら全方位を刈り取る。'],
+ ['大鎌',55,10,60,25,'横薙ぎ','前方100°を左から右へ水平に薙ぎ払う。'],
  ['ハンマー',100,0,45,5,'粉砕','叩きつけた地点から衝撃波。敵を押し戻す。'],
  ['槍',65,40,5,40,'貫突','一直線に並んだ敵をまとめて貫く。'],
- ['弓',60,65,5,20,'射撃','弦を引き絞って遠くの敵を狙い撃つ。'],
+ ['弓',60,65,5,20,'射撃','長押しで弦を引き、指を滑らせて狙い、離して発射。'],
  ['杖',30,55,40,25,'魔弾','魔力の球が着弾時に広がる。'],
  ['ブーメラン',35,45,35,35,'投擲','往復で命中。帰り道にいる敵にも当たる。']
 ]
@@ -391,7 +398,10 @@ function forge(kind){
    curl(g,brass,[[-.25,.71*i,0,.117],[-.22,.88*i,0,.106]])
    jewel(g,.14,1.44*i,0,.098)
   }
-  g.string=bone(g)
+  g.string=bone(g);g.nock=bone(g)
+  curl(g.nock,wood,[[0,0,0,.026],[-1.5,0,0,.026]])
+  let tipArrow=put(B.MeshBuilder.CreateCylinder('',{height:.32,diameterBottom:.17,diameterTop:0,tessellation:4},s),g.nock,-1.58,0,0,steel)
+  tipArrow.rotation.z=pi/2;g.nock.setEnabled(false)
  }else{
   rod(wood,.79,2.26,.072);rod(obsi,.97,1.31,.083)
   for(let y of [.29,1.48,1.61,1.83])rod(brass,y,.09,.115)
@@ -445,21 +455,32 @@ weapons.forEach((w,i)=>{let button=document.createElement('button');button.textC
 $('style').onclick=()=>{release();selectWeapon(mode);armory.showModal()}
 $('cancelArm').onclick=()=>armory.close()
 function changeWeapon(k){
- if(windup)windup=null
+ cancelDraw();hold=null;queued=false;
+ sweep=null;windup=null
  swing=0
  if(k===chosen[1-slot])slot=1-slot
  else chosen[slot]=k
- modeUI();note($('desc').textContent,1.4)
+ modeUI();note(mode===7?'長押し → なぞって狙う → 離して射る':$('desc').textContent,mode===7?3:1.4)
 }
 $('assign').onclick=()=>{changeWeapon(preview);armory.close()}
 $('swap').onclick=()=>changeWeapon(chosen[1-slot])
+const halfScythe=50*pi/180
+let sweep=null
+function arcProgress(v){
+ v=Math.min(1,Math.max(0,v))
+ return v*v*(3-2*v)
+}
 function animateHands(f){
  if(!mode)return
  let u=swing>0?1-swing/animation:0,h=sin(pi*u),p=Math.min(1,Math.max(0,(u-.16)/.57)),cut=p*p*(3-2*p)
+ let pulling=drawing!==null,draw=Math.min(1,drawTime/.52)
+ if(mode===7)h=pulling?Math.min(1,.15+drawTime*5):swing>0?(1-u*u):0
  let heavy=mode===3||mode===5
  let two=heavy||mode===6||mode===4
- if(mode===4)body.rotation.y+=pi*2*(u*u*(3-2*u))
- else body.rotation.y+=(mode===7?.42:mode===6?.32:mode===2?(side?1:-1)*.76:.61)*h*(1-2*cut)
+ const level=arcProgress(u/.26)*arcProgress((1-u)/.32),bladeAngle=halfScythe*(2*arcProgress((u-.26)/.42)-1)
+ if(mode===4){body.rotation.y=.46*bladeAngle*level;body.rotation.x*=1-level}
+ else if(mode===7){body.rotation.y=-.24*h;body.rotation.x=-.03*h}
+ else body.rotation.y+=(mode===6?.32:mode===2?(side?1:-1)*.76:.61)*h*(1-2*cut)
  for(let {g,i} of grips){
   let a=arms[i],sg=i?1:-1,q=mode===2&&side!==i?0:h
   let x=sg*.64,y=-.23,z=-.35,rx=-.57,rz=-sg*.34,ry=.55
@@ -470,17 +491,16 @@ function animateHands(f){
   }else if(two){
    x=-.49+.26*h;z=-.63-.24*h;y=.02+.14*h
    if(mode===6){rx=-1.13-.44*h;z-=.39*h;rz=-.18+.18*h;ry=0}
-   if(mode===4){rx=-.31-h;rz=-.45-.87*h;ry=.83}
+   if(mode===4)rx=-.31
    if(mode===3){rx=-.16-1.49*q;rz=-.43+q*(cut-.35)*2.24;ry=.8}
    if(mode===5){rx=-.38+q*(1.41-3.6*cut);rz=-.47+.42*q;ry=0}
   }else if(mode===7){
-   x=.41-.13*h;z=-.8-.21*h;y=.27;rx=0;rz=-.16;ry=-pi/2
-   let draw=.22+.56*Math.max(0,1-Math.abs(u-.5)*2)
-   if(u>.52)draw=.21
+   let pull=pulling?.045+.79*draw:swing>0?.04+.15*Math.max(0,1-u*9):.04
+   g.nock.setEnabled(pulling);g.nock.position.x=.14+pull
    for(let line of g.string.getChildren()){
-    line.position.set(.14+draw/2,line.sign*.72,0);line.scaling.y=hypot(draw,1.44);line.rotation.z=line.sign*Math.atan2(draw,1.44)
+    line.position.set(.14+pull/2,line.sign*.72,0);line.scaling.y=hypot(pull,1.44);line.rotation.z=line.sign*Math.atan2(pull,1.44)
    }
-   arms[1].rotation.set(1.45-draw,-.3,.14)
+   if(!pulling&&swing<=0){arms[1].rotationQuaternion=null;arms[1].scaling.y=1}
   }else if(mode===8){rx=-.29-1.02*q;rz=-.39;ry=-.26;y+=q*.26}
   else if(mode===9){g.setEnabled(!shots.some(s=>s.kind===9));rx=.28;ry=-.7+q*2;z-=.49*q;y+=.55*q}
   let restPose=1-h
@@ -488,10 +508,15 @@ function animateHands(f){
    ry=sg*(.16+.4*q);rz-=sg*.51*(1-q)
    if(mode===1&&comboStep===2)rz+=q*(cut-.43)*5.1
   }else{
-   if(mode===7){x=-.82+.4*h;rz=.61-.5*h;z=-.47-.4*h;ry=-.12-h*1.45;y=.45-.15*h}
+   if(mode===7){x=-.82-.22*h;rz=.61*(1-h)+(tilt-.27)*h;z=-.47-.52*h;ry=-.12-h*1.21;y=.45+.035*h;rx=.6*h}
    if(mode===8){x=-.72+.28*h;rz=.59-.23*h;ry=-.18}
    if(mode===9){rz=1.22-.9*h;ry=-.3+h;x=-.82; y=.04}
-   if(two){rz=-rz+.34*restPose;ry=-ry*.55;x+=.22*restPose;z+=.14*restPose;if(mode===4){g.scaling.x=-1;ry=.12;rz=.48+.66*h};if(mode===6)rx+=.64*restPose}
+   if(two){rz=-rz+.34*restPose;ry=-ry*.55;x+=.22*restPose;z+=.14*restPose;if(mode===4){
+    g.scaling.x=-1
+    let relative=bladeAngle-body.rotation.y-.44,rest=1-level
+    x=-.46*rest-.84*sin(relative)*level;z=-.63*rest-.84*cos(relative)*level
+    y=.03+.31*level;rx=-.31*rest-pi/2*level;ry=.12*rest+relative*level;rz=.48*rest
+   };if(mode===6)rx+=.64*restPose}
   }
   g.position.set(x,y,z);g.rotation.set(rx,ry,rz)
   function aim(arm,pos){
@@ -500,6 +525,11 @@ function animateHands(f){
    arm.rotationQuaternion=B.Quaternion.FromUnitVectorsToRef(new V(0,-1,0),v.normalize(),new B.Quaternion())
   }
   aim(a,g.position)
+  if(mode===7&&(pulling||swing>0)){
+   let hand=g.nock.position.clone()
+   hand.rotateByQuaternionToRef(B.Quaternion.FromEulerAngles(rx,ry,rz),hand)
+   aim(arms[1],hand.add(g.position))
+  }
   if(two){g.computeWorldMatrix(true);let rot=B.Quaternion.FromEulerAngles(rx,ry,rz);let grip=new V(0,.28,0);grip.rotateByQuaternionToRef(rot,grip);aim(arms[1],g.position.add(grip))}
  }
 }
@@ -547,11 +577,33 @@ function glass(breaking){
  }
  voice('noise',breaking?5100:1800,breaking?1250:6300,.23,.23,.04)
 }
-function slash(hit,breaking,slots){
+// Short inharmonic steel resonances, timed to the release of the swing.
+const timbres=[
+ null,[1430,.38,.22],[1890,.225,.17],[910,.57,.26],
+ [1200,.49,.22],[670,.46,.28],[1650,.31,.195],
+ [2130,.18,.085],[1570,.39,.11],[1780,.26,.155]
+]
+function metal(style,accent,hand){
+ const spec=timbres[style]
+ if(!spec||!bus||!volume)return
+ let [base,tail,amp]=spec
+ let pitch=base*(hand?1.022:.982)*(accent?.87:1)*(1+.014*(Math.random()-.5))
+ if(accent){amp*=1.14;tail*=1.18}
+ const weight=style===3||style===5
+ const modes=weight?[[1,1,.96],[1.009,.35,.65],[2.29,.82,1],[3.81,.49,.62],[5.13,.3,.32],[7.12,.16,.17]]:
+ [[1,1,1],[1.006,.41,.85],[1.485,.53,.67],[2.376,.46,.46],[3.37,.19,.28],[4.22,.11,.22]]
+ for(let [ratio,level,duration] of modes){
+  let f=pitch*ratio
+  if(f<8100)voice('sine',f*1.004,f,tail*duration,amp*level,0,.0016)
+ }
+ voice('noise',5100,1750,.045,amp*.88,0,.001)
+ voice('sine',pitch*1.82,pitch,.038,amp*.51,0,.001)
+}
+function slash(hit,breaking,slots,style){
  let r=.88+Math.random()*.23
- voice('noise',350*r,4200*r,.15,.27,0,.032)
+ voice('noise',350*r,4200*r,.15,style===0?.27:.058,0,.032)
  if(!hit)return
- voice('triangle',230*r,49,.19,.52,.042);voice('noise',2300,300,.11,.48,.04)
+ voice('triangle',230*r,49,.19,.52,.042);voice('noise',2300,300,.11,style===0?.48:.27,.04)
  voice('noise',790,135,.22,.27,.052)
  if(slots.includes(1)){voice('noise',230,970,.42,.43,.045,.042);voice('sine',127,36,.3,.34,.047)}
  if(slots.includes(2))for(let i=0;i<4;i++){voice('noise',5600,770,.066,.29,.044+.031*i);voice('sawtooth',1310+i*120,108,.067,.055,.044+i*.029)}
@@ -565,12 +617,82 @@ function absorb(){
 $('vol').value=volume*100
 $('vol').oninput=q=>{volume=q.target.value/100;if(bus)bus.gain.setTargetAtTime(volume,ac.currentTime,.015);try{localStorage.setItem('monom.fx',volume)}catch{}}
 $('vol').onchange=()=>sound(660,820,.17)
-attack.onpointerdown=q=>{
- hold=q.pointerId;attack.setPointerCapture(hold);queued=true
- if(closeup)view.click()
-
+// One camera bearing for movement, the reticle, weapon sweeps and projectiles.
+function panAim(x,y){
+ yaw+=x*(port?.009:.006)
+ tilt=Math.max(mode>=7?-.015:.04,Math.min(1,tilt+y*.004))
 }
-attack.onlostpointercapture=q=>{if(hold===q.pointerId)hold=null}
+function cameraHeight(){return (mode>=7?3.22:port?3.1:2.64)+(j<0?0:4*j*(1-j))*.8}
+function facing(pos,origin,angle,kind){
+ const x=pos.x-origin.x,z=pos.z-origin.z,r=hypot(x,z)
+ if(r>reach[kind])return false
+
+ const deep=x*sin(angle)+z*cos(angle),across=Math.abs(x*cos(angle)-z*sin(angle))
+ if(deep<=0)return false
+ if(kind===4)return deep+1e-8>=r*cos(halfScythe)
+ if(kind===6)return across<1.02
+ return deep>=r*[.52,.35,.47,.1,0,.31][kind]&&across<span[kind]+.74
+}
+function sight(kind,angle,pitch){
+ let p=root.position,range=reach[kind],f=sin(angle),g=cos(angle),height=cameraHeight(),slope=Math.tan(pitch)
+ let depth=range,first=null
+ for(let m of mobs){
+  if(m.life<=0)continue
+  let q=m.base.position,x=q.x-p.x,z=q.z-p.z,d=x*f+z*g
+  if(d<=0||d>depth)continue
+  let y=height-d*slope
+  if(Math.abs(x*g-z*f)<1.06&&y>=.08&&y<=(breed[m.k]===0?2.15:3.15)){depth=d;first=m}
+ }
+ let origin=p.clone();origin.y+=1.35
+ let aimY=height-depth*slope
+ let sy=(aimY-origin.y)/Math.max(.5,depth)
+ let limit=sy<0?Math.min(range,(origin.y-.04)/-sy):range
+ return {origin,end:new V(p.x+f*limit,origin.y+sy*limit,p.z+g*limit),first}
+}
+function targetInFront(kind,angle){
+ if(kind>=7)return sight(kind,angle,tilt).first
+ let pick=null,best=Infinity
+ for(let m of mobs){
+  let pos=m.base.position
+  if(m.life<=0||!facing(pos,root.position,angle,kind))continue
+  let d=dist(pos,root.position)
+  if(d<best){best=d;pick=m}
+ }
+ return pick
+}
+function beginDraw(id){
+ if(drawing!==null||delay>0||showing||armory.open||menu.open)return false
+ if(closeup)view.click()
+ drawing=id;drawTime=0;swing=0;root.rotation.y=yaw+pi
+ voice('noise',430,1420,.47,.14,0,.24)
+ return true
+}
+function finishDraw(id){
+ if(drawing!==id)return
+ const held=drawTime;cancelDraw()
+ if(mode!==7||closeup||armory.open||menu.open||showing)return
+ strike(null,held)
+}
+attack.onpointerdown=q=>{
+ if(hold!==null||drawing!==null)return
+ if(closeup)view.click()
+ if(mode===7){if(!beginDraw(q.pointerId))return}
+ else{hold=q.pointerId;queued=true}
+ attack.setPointerCapture(q.pointerId);dragX=q.clientX;dragY=q.clientY
+}
+attack.onpointermove=q=>{
+ if(q.pointerId!==drawing&&q.pointerId!==hold)return
+ panAim(q.clientX-dragX,q.clientY-dragY);dragX=q.clientX;dragY=q.clientY
+}
+attack.onpointerup=q=>{
+ if(hold===q.pointerId)hold=null
+ finishDraw(q.pointerId)
+}
+attack.onpointercancel=attack.onlostpointercapture=q=>{
+ if(q.pointerId===drawing)cancelDraw()
+ if(hold===q.pointerId)hold=null
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 function combo(){return slots.slice().sort((a,b)=>a-b).join('-')}
 function equip(){
  element=slots[0]||0
@@ -799,12 +921,29 @@ function burst(q,kind='strike',slots=[],style=mode){
 }
 let wasPainted=false
 function paintFX(){
- if(!bursts.length&&!wasPainted)return
+ if(!sweep&&!bursts.length&&!wasPainted)return
  let w=e.getRenderWidth(),h=e.getRenderHeight()
  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
- ctx.clearRect(0,0,w,h);wasPainted=bursts.length>0
+ ctx.clearRect(0,0,w,h);wasPainted=!!sweep||bursts.length>0
  let vp=new B.Viewport(0,0,w,h),matrix=s.getTransformMatrix()
  const proj=p=>V.Project(p,identity,matrix,vp)
+ if(sweep){
+  const {angle,start,duration,ids}=sweep,u=(t-start)/duration,origin=root.position
+  let tint=ids[0]?'#'+colors[ids[0]]:'#68dfff'
+  ctx.save()
+  for(let [r,width,color,alpha] of [[4.45,1.35,tint,.24],[4.65,.48,tint,.85],[4.68,.16,'#ffffff',1],[3.05,.09,'#edffff',.87]]){
+   ctx.beginPath()
+   for(let n=0;n<=49;n++){
+    let f=n<=24?n/24:(49-n)/24
+    let a=angle+halfScythe*(2*arcProgress(u-.54*(1-f))-1)
+    let d=r+(n<=24?1:-1)*width*.5*Math.pow(sin(pi*f),.6)
+    let pt=proj(new V(origin.x+d*sin(a),origin.y+1.24,origin.z+d*cos(a)))
+    ctx.lineTo(pt.x,pt.y)
+   }
+   ctx.closePath();ctx.fillStyle=color;ctx.globalAlpha=alpha*Math.min(1,Math.max(0,(1.54-u)*2));ctx.fill()
+  }
+  ctx.restore()
+ }
  const imageAt=(img,x,y,r,alpha)=>{ctx.globalAlpha=Math.min(1,Math.max(0,alpha));ctx.drawImage(img,x-r,y-r,r*2,r*2)}
  for(let i=bursts.length-1;i>=0;i--){
   let b=bursts[i],age=t-b.start,{center,dir,fire,zap,venom,kind}=b,tick=kind==='tick'
@@ -926,7 +1065,7 @@ function paintFX(){
     line([[x,y],[x+cos(a)*.31*l,y+sin(a)*.31*l]],.018+v*.043,fire?'#ffdf67':'#fffae4',1-f)
    }
   }
-  if(!tick&&age<.32&&b.melee){
+  if(!tick&&age<.32&&b.melee&&b.weapon!==4){
    let count=b.weapon===0?1:0
    for(let k=-count;k<=count;k++){
     let f=(age-(k+1)*.013)/.28
@@ -934,7 +1073,7 @@ function paintFX(){
     let lo=Math.max(0,(f-.43)/.57),hi=Math.min(1,f/.39),pts=[]
     for(let n=0;n<=22;n++){
      let z=lo+(hi-lo)*n/22,x=(z-.5)*3.45*dir,y=1.35-2.55*z+.26*k+.37*sin(z*pi)
-     if(b.weapon===4){x=(z-.5)*8;y=.48*cos(z*pi*2)}
+
      if(b.weapon===3){x=(z-.5)*5*dir;y=1.47-3*z}
      if(b.weapon===5){x=(z-.5)*.44;y=3.1*z-2.55}
      if(b.weapon===6){x=(z-.5)*.97;y=1.5-z*2.6}
@@ -972,26 +1111,31 @@ function explode(o){
   if(fuse)explode(b)
  }
 }
-function strike(o){
+function strike(o,held=0){
  let style=mode,p=root.position,q=o?.base.position,ids=slots.slice(),pair=combo(),has=k=>ids.includes(k)
  let radius=has(2)?9:has(6)||has(13)||has(14)?6:has(1)||has(5)||has(7)?5:has(15)?4:0
  const broad=span[style],ranged=style>=7
- delay=cool[style];animation=Math.min(.76,delay*.94);swing=animation;side=1-side
+ delay=style===7?Math.max(.18,cool[7]-held):cool[style];animation=style===7?.24:Math.min(.76,delay*.94);swing=animation;side=1-side
  comboStep=style===1&&t-lastCut<.95?comboStep%3+1:1;lastCut=t
  const finisher=style===1&&comboStep===3
- if(o)root.rotation.y=Math.atan2(p.x-q.x,p.z-q.z)
- let attackYaw=root.rotation.y
- let lag=[.14,.35,.26,.46,.37,.55,.36,.51,.36,.24][style]*animation
- if(style===7)voice('noise',430,1200,lag+.04,.17,0,lag*.75)
- else voice('noise',style===5?150:310,style===6?3400:1300,lag+.09,.22,0,Math.max(.02,lag*.78))
- windup={enemy:o?.base,remaining:lag,release:()=>{
-  if(style===0||style===2)voice('noise',540,3200,.08,.15)
+ root.rotation.y=yaw+pi
+ let attackYaw=yaw,originAtRelease
+ let lag=[.14,.35,.26,.46,.26,.55,.36,.51,.36,.24][style]*animation
+ if(style!==7)voice('noise',style===5?150:310,style===6?3400:1300,lag+.09,style===0?.22:.095,0,Math.max(.02,lag*.78))
+ windup={remaining:lag,release:(windupOffset=0)=>{
+  attackYaw=yaw;root.rotation.y=yaw+pi;originAtRelease=p.clone()
+  if(!ranged){o=targetInFront(style,attackYaw);q=o?.base.position}
+  metal(style,finisher,side)
+  if(style===0)voice('noise',540,3200,.08,.15)
   if(style===7){voice('triangle',480,102,.19,.31);voice('noise',3300,920,.14,.23)}
   if(style===8)voice('sine',510,1330,.21,.16)
-  if(style===9)for(let n=0;n<4;n++)voice('noise',1300,380,.13,.18,n*.11)
-  if(style===4)pulse(p,element,reach[4])
+  if(style===9)for(let n=0;n<4;n++)voice('noise',1300,380,.13,.09,n*.11)
+  if(style===4){
+   sweep={angle:attackYaw,start:t+windupOffset,duration:animation*.42,ids,through:-halfScythe-.001,hit}
+   return
+  }
   if(ranged){
-   let end=q&&o.life>0?q.clone():p.add(new V(-sin(attackYaw)*reach[style],0,-cos(attackYaw)*reach[style]))
+   let {origin,end}=sight(style,attackYaw,tilt)
    let orb=bone(null)
    if(style===7){
     curl(orb,wood,[[0,0,.61,.048],[0,0,-.55,.048]])
@@ -1001,36 +1145,42 @@ function strike(o){
     ball(orb,element?dye(colors[element]):gem,0,0,0,.32)
     put(B.MeshBuilder.CreateTorus('',{diameter:.94,thickness:.062,tessellation:16},s),orb,0,0,0,trim).rotation.x=.78
    }else{let disk=forge(9);disk.parent=orb;disk.rotation.x=pi/2}
-   let origin=p.clone();origin.y+=1.3;end.y=1.54
+
    orb.position.copyFrom(origin)
-   shots.push({kind:style,orb,origin,end,time:0,duration:Math.max(.12,dist(p,end)/[42,29,32][style-7]),o,hit,back:false,ids})
+   shots.push({kind:style,orb,origin,end,time:0,duration:Math.max(.12,dist(p,end)/[42,29,32][style-7]),hit,back:false,touched:new Set(),ids})
   }else hit()
  }}
- function hit(){
+ if(style===7){let loose=windup;windup=null;loose.release()}
+ const cutVictims=new Set()
+ let cutPower
+ function hit(contact){
+  const follow=style===4&&cutVictims.size>0
+  if(style===4&&(contact.life<=0||cutVictims.has(contact)))return
+  if(contact){o=contact;q=o.base.position}
   if(!o||o.life<=0||(!ranged&&dist(p,q)>reach[style]+.55)){if(!ranged)burst(null,'strike',ids,style);return}
   let breaking=o.ice>0
-  slash(true,breaking,ids)
+  if(!follow)slash(true,breaking,ids,style)
   if(style===5||style===3||finisher){voice('noise',540,53,.33,.58);voice('sine',166,35,.36,.48);pulse(q,ids[0]||7,broad)}
-  if([1,2,3,4,6].includes(style))voice('triangle',style===3?740:1740,style===3?210:970,.22,.12)
   hitStop=ranged?0:breaking||style===5||style===3?.049:style===2?.012:.024;punch=breaking||style===5?.19:.09
-  let center=q.clone(),origin=p.clone()
+  let center=q.clone(),origin=originAtRelease
   burst(q,breaking?'break':'strike',ids,style)
   if(fusions[pair]&&!book.includes(pair)){book.push(pair);equip();note('融合発見　'+fusions[pair])}
-  chain=has(11)&&t-lastBlow<1.25?Math.min(6,chain+1):0;lastBlow=t
+  if(!follow){chain=has(11)&&t-lastBlow<1.25?Math.min(6,chain+1):0;lastBlow=t}
   let power=(12+levels[18]*2+ids.reduce((v,k)=>v+levels[k]*3,0))*(1+chain*.1)
-  for(let k of ids)if(k>4){pulse(q,k,radius);voice(k===7||k===16?'noise':'sine',110+44*k,90+k*13,.19,.11)}
+  if(style===4){cutPower??=power;power=cutPower;origin=p.clone()}
+  if(!follow)for(let k of ids)if(k>4){pulse(q,k,radius);voice(k===7||k===16?'noise':'sine',110+44*k,90+k*13,.19,.11)}
   let reflected=false
   for(let b of [o,...mobs.filter(v=>v!==o)]){
    if(b.life<=0)continue
+   if(style===4&&(cutVictims.has(b)||b!==o&&(follow||facing(b.base.position,origin,attackYaw,4))))continue
    let pos=b.base.position,d=dist(pos,center),r=dist(origin,pos),ray=dist(origin,center)||1
    let beam=has(10)&&r<=15&&((pos.x-origin.x)*(center.x-origin.x)+(pos.z-origin.z)*(center.z-origin.z))>0&&Math.abs((pos.x-origin.x)*(center.z-origin.z)-(pos.z-origin.z)*(center.x-origin.x))/ray<1.65
-   let aligned=((pos.x-origin.x)*(center.x-origin.x)+(pos.z-origin.z)*(center.z-origin.z))/ray
-   let width=Math.abs((pos.x-origin.x)*(center.z-origin.z)-(pos.z-origin.z)*(center.x-origin.x))/ray
-   let direct=b===o||(style===4?r<=reach[4]:style===6?aligned>0&&r<=reach[6]&&width<broad:style===3||style===1?aligned>0&&r<=reach[style]&&width<broad:d<=broad)
+   let direct=b===o||(ranged?style!==7&&d<=broad:facing(pos,origin,attackYaw,style)||(style===5&&d<=broad))
    if(!direct&&d>radius&&!beam){
     if(!has(10)||reflected||d>6)continue
     reflected=true
    }
+   if(style===4)cutVictims.add(b)
    let smash=b.ice>0,crack=b.crystal>0
    if(smash)thaw(b)
    else if(has(4)&&!has(1))freeze(b,has(3)?2.8:1.25)
@@ -1072,23 +1222,47 @@ function statuses(o,dt){
  for(let key of ['wet','mist','crystal'])if(o[key]>0)o[key]-=dt
 }
 function fly(dt){
- if(windup&&(windup.remaining-=dt)<=0){let strikeNow=windup;windup=null;strikeNow.release()}
+ if(windup&&(windup.remaining-=dt)<=0){let strikeNow=windup;windup=null;strikeNow.release(strikeNow.remaining)}
+ if(sweep){
+  let a=sweep,u=(t-a.start)/a.duration
+  if(u>=1.65||mode!==4)sweep=null
+  else if(a.through<halfScythe){
+   let limit=halfScythe*(2*arcProgress(u)-1)
+   let impacts=[]
+   for(let m of mobs){
+    let pos=m.base.position
+    if(m.life<=0||!facing(pos,root.position,a.angle,4))continue
+    let x=pos.x-root.position.x,z=pos.z-root.position.z
+    let bearing=Math.atan2(x*cos(a.angle)-z*sin(a.angle),x*sin(a.angle)+z*cos(a.angle))
+    if(bearing>a.through&&bearing<=limit+1e-8)impacts.push([bearing,m])
+   }
+   for(let [,m] of impacts.sort((l,r)=>l[0]-r[0]))a.hit(m)
+   a.through=limit
+  }
+ }
  for(let i=shots.length-1;i>=0;i--){
-  let a=shots[i],u=Math.min(1,(a.time+=dt)/a.duration)
-  let end=a.back?root.position:a.o?.life>0?a.o.base.position:a.end
+  let a=shots[i],u=Math.min(1,(a.time+=dt)/a.duration),from=a.orb.position.clone()
+  let end=a.back?root.position.add(new V(0,1.3,0)):a.end
   V.LerpToRef(a.origin,end,u,a.orb.position)
-  a.orb.position.y=a.origin.y*(1-u)+(a.back?root.position.y+1.3:1.54)*u+sin(pi*u)*(a.kind===7?.54:.16)
   if(a.kind===7){
    a.orb.rotation.y=Math.atan2(a.origin.x-end.x,a.origin.z-end.z)
-   a.orb.rotation.x=.24*cos(pi*u)
+   a.orb.rotation.x=Math.atan2(end.y-a.origin.y,dist(a.origin,end))
   }else a.orb.rotation.y=a.time*21
-  if(a.back)for(let b of mobs)if(b.life>0&&!a.touched.has(b)&&dist(b.base.position,a.orb.position)<1.55){
-   a.touched.add(b);damage(b,Math.max(1,Math.round((12+levels[18]*2+a.ids.reduce((v,k)=>v+levels[k]*3,0))*rate[9]*.78)))
-   sparks(b.base.position,'ffce79',1,3)
+  let delta=a.orb.position.subtract(from),len=delta.x**2+delta.z**2||.001
+  let contact=null,nearest=Infinity
+  for(let b of mobs){
+   if(b.life<=0||a.touched.has(b))continue
+   let pos=b.base.position,x=pos.x-from.x,z=pos.z-from.z
+   let at=Math.max(0,Math.min(1,(x*delta.x+z*delta.z)/len)),h=from.y+delta.y*at
+   if(h<.04||h>(breed[b.k]===0?2.15:3.15)||hypot(x-at*delta.x,z-at*delta.z)>(a.back?1.55:1.06))continue
+   if(a.back){
+    a.touched.add(b);damage(b,Math.max(1,Math.round((12+levels[18]*2+a.ids.reduce((v,k)=>v+levels[k]*3,0))*rate[9]*.78)))
+    sparks(pos,'ffce79',1,3)
+   }else if(at<nearest){contact=b;nearest=at}
   }
-  if(u>=1){
-   if(!a.back)a.hit()
-   if(a.kind===9&&!a.back){a.back=true;a.time=0;a.origin=a.orb.position.clone();a.touched=new Set();a.duration=Math.min(.36,a.duration);continue}
+  if(u>=1||contact){
+   if(contact)a.hit(contact)
+   if(a.kind===9&&!a.back){a.back=true;a.time=0;a.origin=a.orb.position.clone();a.duration=Math.min(.36,a.duration);continue}
    a.orb.dispose();shots.splice(i,1)
   }
  }
@@ -1096,10 +1270,10 @@ function fly(dt){
 function combat(dt,air){
  fly(dt)
  let p=root.position
- if(look!==null)autodelay=1;else autodelay-=dt
+ if(drawing!==null)drawTime+=dt
  swing-=dt;delay-=dt;inv-=dt;rest+=dt
  let best=Math.max(10,reach[mode]+.01);locked=null
- let active=hold!==null||keys.KeyF||queued;if(active||running)engaged=true
+ let active=mode!==7&&(hold!==null||keys.KeyF||queued);if(active||running||drawing!==null||shots.length)engaged=true
  for(let o of mobs){
   let q=o.base.position
   if(o.life<=0){
@@ -1112,7 +1286,7 @@ function combat(dt,air){
   if(d<1.88&&d>.0001&&air<.55){
    q.x=p.x-1.88*sin(angle);q.z=p.z-1.88*cos(angle);d=1.88
   }
-  if(d<best){best=d;locked=o}
+
   if(o.dot>0){o.dot-=dt;if((o.tick-=dt)<=0){o.tick=.75;damage(o,o.venom);burst(q,'tick');if(o.life<=0)continue}}
   o.stun-=dt;o.flash-=dt;o.cd-=dt
   if(d<16&&!o.ice)o.base.rotation.y=angle+pi
@@ -1132,20 +1306,19 @@ function combat(dt,air){
   }
   pose(o,t,o.wind>0)
  }
- if(locked?.life<=0)locked=null
- if(port&&!closeup&&look===null&&autodelay<=0){
-  if(locked&&(active||swing>0)){
-   let q=locked.base.position,a=Math.atan2(q.x-p.x,q.z-p.z)-yaw
-   yaw+=Math.atan2(sin(a),cos(a))*dt*6
-  }else if(running&&dy>.3)yaw+=dx*dt*.82
- }
- $('attack').style.background=delay>0?'conic-gradient(#953524de '+Math.floor(Math.max(0,1-delay/cool[mode])*100)+'%,#142c4099 0)':''
- if(windup?.enemy)root.rotation.y=Math.atan2(p.x-windup.enemy.position.x,p.z-windup.enemy.position.z)
- if(active&&delay<=0){queued=false;strike(best<=reach[mode]?locked:null)}
+ locked=targetInFront(mode,yaw)
+ if(locked)best=dist(p,locked.base.position)
+ if(active||windup||swing>0||drawing!==null)root.rotation.y=(sweep&&sweep.through<halfScythe?sweep.angle:yaw)+pi
+ let pull=drawing!==null
+ $('aim').hidden=closeup||mode<7
+ $('aim').classList.toggle('ready',!!locked)
+ attack.textContent=mode===7?(pull?'離して射る':'長押し'):weapons[mode][5]
+ attack.style.background=pull?'conic-gradient(#167d77 '+Math.min(100,drawTime/.52*100)+'%,#193a4bcc 0)':delay>0?'conic-gradient(#953524de '+Math.floor(Math.max(0,1-delay/cool[mode])*100)+'%,#142c4099 0)':''
+ if(active&&delay<=0){queued=false;strike(locked)}
  if(poison>0){poison-=dt;hp-=dt*3}
  else if(rest>6)hp=Math.min(maxhp,hp+dt*3)
  if(hp<=0){
-  windup=null;swing=0;engaged=false;p.set(0,0,-20);hp=maxhp;poison=0;inv=3;j=-1;yaw=0;bursts.length=0;release()
+  sweep=null;windup=null;swing=0;engaged=false;p.set(0,0,-20);hp=maxhp;poison=0;inv=3;j=-1;yaw=0;bursts.length=0;release()
   for(let shot of shots)shot.orb.dispose();shots.length=0;for(let o of mobs){o.base.position.set(o.x,0,o.z);thaw(o);o.wind=0;o.cd=2}
   note('草原に戻った　獲得した能力はそのまま')
  }
