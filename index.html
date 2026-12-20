@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.4</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.5</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -585,11 +585,30 @@ const timbres=[
 ]
 // Cache synthesized steel and friction together for short mobile attack intervals.
 const swordBuffers=[]
+// Air moves on every swing. Steel rings only on the first contact.
+function swingAir(style,lag){
+ if(!bus||!volume)return
+ const [lo,hi,tail,amp]=[[490,2700,.09,.28],[380,2450,.14,.41],[660,3350,.095,.34],[170,1420,.23,.54],[310,2260,.26,.43],[130,830,.22,.62],[820,4250,.105,.43]][style]
+ const now=ac.currentTime,peak=now+lag+(style===4?.117:0),end=peak+tail
+ const start=Math.max(now,peak-(style===6?.09:style===4?.21:.16))
+ const ratio=.94+.12*Math.random()
+ const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),g=ac.createGain()
+ src.buffer=noiseBuf;filter.type='bandpass';filter.Q.value=style===6?1.9:1.07
+ filter.frequency.setValueAtTime(lo*ratio,start)
+ filter.frequency.exponentialRampToValueAtTime(hi*ratio,peak)
+ filter.frequency.exponentialRampToValueAtTime(lo*.72,end)
+ g.gain.setValueAtTime(0,start)
+ g.gain.linearRampToValueAtTime(amp*.19,(start+peak)/2)
+ g.gain.linearRampToValueAtTime(amp,peak)
+ g.gain.exponentialRampToValueAtTime(amp*.27,peak+tail*.45)
+ g.gain.exponentialRampToValueAtTime(.0001,end)
+ src.connect(filter);filter.connect(g);g.connect(bus);src.start(start,Math.random()*.45);src.stop(end+.005)
+}
 function swordSound(style,accent,hand){
- const fast=style===2,heavy=style===3
+ const fast=style===2,heavy=style===3,hook=style===4,tip=style===6
  let clip=swordBuffers[style]
  if(!clip){
-  const rate=32000,len=fast?.36:heavy?.81:.59
+  const rate=32000,len=hook?.69:tip?.415:fast?.36:heavy?.81:.59
   clip=ac.createBuffer(1,Math.ceil(rate*len),rate)
   let data=clip.getChannelData(0),seed=415+style
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1
@@ -604,10 +623,12 @@ function swordSound(style,accent,hand){
   }
   // Attack cluster, sliding edge highlights and two slowly beating tail modes.
   for(let [hz,amp,start,decay] of [[1728,.10,0,.056],[1844,.084,0,.049],[3610,.142,.003,.094],[4208,.07,.002,.067],[6360,.066,.01,.1],[4930,.086,.034,.165],[5480,.063,.05,.117],[6650,.077,.075,.133],[7600,.079,.1,.12],[8730,.057,.104,.105],[9000,.044,.125,.087],[3265,.072,.11,.215],[3273,.031,.135,.18],[2783,.046,.145,.196],[3402,.022,.156,.156]]){
+   if(tip){amp*=hz<2000?1.65:hz>5000?.58:1;start*=.58;decay*=hz>5000?.63:1.04}
+   if(hook){amp*=hz<3500?1.17:.89;start*=1.27}
    let ph=random()*Math.PI
    for(let i=Math.ceil(start*len*rate);i<data.length;i++){
     let t=i/rate/len-start
-    ph+=2*Math.PI*hz/rate*(1+.009*Math.exp(-t*38)+.0012*Math.sin(t*53))
+    ph+=2*Math.PI*hz/rate*(1+(hook?.033:.009)*Math.exp(-t*38)+.0012*Math.sin(t*53))
     data[i]+=amp*Math.sin(ph)*Math.min(1,t/(start<.02?.005:.037))*Math.exp(-t/decay)
    }
   }
@@ -620,14 +641,14 @@ function swordSound(style,accent,hand){
  }
  let src=ac.createBufferSource(),g=ac.createGain()
  src.buffer=clip
- src.playbackRate.value=(fast?1.09:heavy?.815:accent?.925:1)*(hand?1.012:.988)*(.99+Math.random()*.02)
- g.gain.value=fast?.49:heavy?.69:accent?.64:.56
+ src.playbackRate.value=(hook?.91:tip?1.055:fast?1.09:heavy?.815:accent?.925:1)*(hand?1.012:.988)*(.99+Math.random()*.02)
+ g.gain.value=hook?.61:tip?.56:fast?.49:heavy?.69:accent?.64:.56
  src.connect(g);g.connect(bus);src.start()
 }
 function metal(style,accent,hand){
  const spec=timbres[style]
  if(!spec||!bus||!volume)return
- if(style>=1&&style<=3)return swordSound(style,accent,hand)
+ if((style>=1&&style<=4)||style===6)return swordSound(style,accent,hand)
  let [base,tail,amp]=spec
  let pitch=base*(hand?1.022:.982)*(accent?.87:1)*(1+.014*(Math.random()-.5))
  if(accent){amp*=1.14;tail*=1.18}
@@ -1163,12 +1184,12 @@ function strike(o,held=0){
  root.rotation.y=yaw+pi
  let attackYaw=yaw,originAtRelease
  let lag=[.14,.35,.26,.46,.26,.55,.36,.51,.36,.24][style]*animation
- if(style!==7)voice('noise',style===5?150:310,style===6?3400:1300,lag+.09,style===0?.22:.095,0,Math.max(.02,lag*.78))
+ if(!ranged)swingAir(style,lag)
+ else if(style!==7)voice('noise',310,1300,lag+.09,.095,0,Math.max(.02,lag*.78))
  windup={remaining:lag,release:(windupOffset=0)=>{
   attackYaw=yaw;root.rotation.y=yaw+pi;originAtRelease=p.clone()
   if(!ranged){o=targetInFront(style,attackYaw);q=o?.base.position}
-  metal(style,finisher,side)
-  if(style===0)voice('noise',540,3200,.08,.15)
+  if(ranged)metal(style,finisher,side)
   if(style===7){voice('triangle',480,102,.19,.31);voice('noise',3300,920,.14,.23)}
   if(style===8)voice('sine',510,1330,.21,.16)
   if(style===9)for(let n=0;n<4;n++)voice('noise',1300,380,.13,.09,n*.11)
@@ -1201,7 +1222,10 @@ function strike(o,held=0){
   if(contact){o=contact;q=o.base.position}
   if(!o||o.life<=0||(!ranged&&dist(p,q)>reach[style]+.55)){if(!ranged)burst(null,'strike',ids,style);return}
   let breaking=o.ice>0
-  if(!follow)slash(true,breaking,ids,style)
+  if(!follow){
+   if(!ranged&&style>0)metal(style,finisher,side)
+   slash(true,breaking,ids,style)
+  }
   if(style===5||style===3||finisher){voice('noise',540,53,.33,.58);voice('sine',166,35,.36,.48);pulse(q,ids[0]||7,broad)}
   hitStop=ranged?0:breaking||style===5||style===3?.049:style===2?.012:.024;punch=breaking||style===5?.19:.09
   let center=q.clone(),origin=originAtRelease
