@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.6</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.7</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -207,7 +207,8 @@ let running=false,t=0,phase=0,j=-1,closeup=false,yaw=0,tilt=.27,port=false
 const $=id=>document.getElementById(id),stick=$('stick'),jump=$('jump'),view=$('view'),hint=$('hint')
 let dx=0,dy=0,joy=null,look=null,lx,ly,keys={},stamp=6
 let drawing=null,drawTime=0,dragX=0,dragY=0
-function cancelDraw(){drawing=null;drawTime=0}
+let drawAudio=null
+function cancelDraw(){stopPull();drawing=null;drawTime=0}
 let menuRedraw=true,hold=null,queued=false;function release(){cancelDraw();hold=null;queued=false;joy=look=null;dx=dy=0;keys={};stick.firstChild.style.transform=''}
 function resize(){
  release();port=c.clientWidth<c.clientHeight
@@ -706,12 +707,14 @@ function metal(style,accent,hand){
  voice('noise',5100,1750,.045,amp*.88,0,.001)
  voice('sine',pitch*1.82,pitch,.038,amp*.51,0,.001)
 }
-function slash(hit,breaking,slots,style){
+function slash(hit,breaking,slots,style,light=false){
+ if(style===7){if(!hit)return;bowSound('stick',light)}else{
  let r=.88+Math.random()*.23
  voice('noise',350*r,4200*r,.15,style===0?.27:.058,0,.032)
  if(!hit)return
  voice('triangle',230*r,49,.19,.52,.042);voice('noise',2300,300,.11,style===0?.48:.27,.04)
  voice('noise',790,135,.22,.27,.052)
+ }
  if(slots.includes(1)){voice('noise',230,970,.42,.43,.045,.042);voice('sine',127,36,.3,.34,.047)}
  if(slots.includes(2))for(let i=0;i<4;i++){voice('noise',5600,770,.066,.29,.044+.031*i);voice('sawtooth',1310+i*120,108,.067,.055,.044+i*.029)}
  if(slots.includes(3))for(let i=0;i<4;i++)voice('sine',190+i*42,590+i*125,.109,.145,.047+i*.058,.022)
@@ -767,11 +770,72 @@ function targetInFront(kind,angle){
  }
  return pick
 }
+// Three original layers: tension, release and contact. Cache mono clips for volleys.
+const bowClips={}
+function bowClip(kind){
+ if(bowClips[kind])return bowClips[kind]
+ const rate=32000,clip=ac.createBuffer(1,rate*({pull:.52,loose:.34,stick:.23}[kind]),rate)
+ const a=clip.getChannelData(0),tau=2*Math.PI
+ let seed=8731,noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648)-1
+ if(kind==='pull'){
+  // Irregular stick-slip impulses excite the wood as the limbs bend.
+  let next=0,phase=0,grain=0,last=0
+  const modes=[285,493,676,1190].map((f,i)=>[2*Math.cos(tau*f/rate)*.993,.993**2,0,0,[.030,.062,.048,.021][i]])
+  for(let i=0;i<a.length;i++){
+   let t=i/rate,u=t/.52,n=noise()
+   if(i>=next){grain=.68+.32*noise();next=i+Math.floor(rate*(.010-.004*u)*(.98+.33*noise()))}
+   let pulse=grain*(.64+n*.72),v=(n-last)*(.016+grain*.13)
+   last=n;grain*=.958
+   for(let m of modes){
+    let y=m[0]*m[2]-m[1]*m[3]+pulse
+    m[3]=m[2];m[2]=y;v+=y*m[4]
+   }
+   phase+=tau*(7+8*u)/rate
+   a[i]=v*(.64+.23*Math.sin(phase)+.12*Math.sin(phase*2.61))*(.55+.45*u)*Math.min(1,t*75,(.52-t)*20)
+  }
+ }else{
+  let prev=0,low=0,mid=0,phase=0
+  for(let i=0;i<a.length;i++){
+   let t=i/rate,n=noise(),exp=Math.exp
+   low+=.048*(n-low);mid+=.47*(n-mid)
+   if(kind==='loose'){
+    let air=Math.min(1,t*31)*exp(-9*t)*(.84+.16*Math.cos(58*t))
+    phase+=tau*(100+155*exp(-42*t))/rate
+    a[i]=((n-prev)*.33+(n-mid)*.23+mid*.19)*air+(Math.sin(phase)*.23+Math.sin(phase*2.04)*.11)*exp(-28*t)+n*.36*exp(-230*t)+low*exp(-13*t)*.63
+   }else{
+    phase+=tau*(94+110*exp(-26*t))/rate
+    let thud=(Math.sin(phase)*.39+Math.sin(phase*2.03)*.21+Math.sin(phase*3.78)*.11)*exp(-32*t)
+    a[i]=thud+(mid-low)*.78*exp(-64*t)+low*1.36*exp(-27*t)+(n-mid)*.16*exp(-19*t)+Math.sin(tau*4310*t)*.029*exp(-14*t)
+   }
+   prev=n;a[i]*=Math.min(1,t*2300,(a.length-i)/630)
+  }
+ }
+ let peak=.001
+ for(let v of a)peak=Math.max(peak,Math.abs(v))
+ for(let i=0;i<a.length;i++)a[i]/=peak
+ bowClips[kind]=clip
+ return clip
+}
+function bowSound(kind,light=false){
+ if(!bus||!volume)return
+ const src=ac.createBufferSource(),g=ac.createGain()
+ src.buffer=bowClip(kind)
+ src.playbackRate.value=kind==='pull'?1:(light?1.1:1)*(.976+.048*Math.random())
+ g.gain.value=kind==='pull'?.24:kind==='stick'?(light?.31:.55):light?.215:.445
+ src.connect(g);g.connect(bus);src.start()
+ if(kind==='pull')drawAudio={src,g}
+}
+function stopPull(){
+ if(!drawAudio)return
+ let {src,g}=drawAudio;drawAudio=null
+ let n=ac.currentTime
+ g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.009);src.stop(n+.011)
+}
 function beginDraw(id){
  if(drawing!==null||delay>0||showing||armory.open||menu.open)return false
  if(closeup)view.click()
  drawing=id;drawTime=0;swing=0;root.rotation.y=yaw+pi
- voice('noise',430,1420,.47,.14,0,.24)
+ bowSound('pull')
  return true
 }
 function finishDraw(id){
@@ -1240,8 +1304,8 @@ function strike(o,held=0){
  windup={remaining:lag,release:(windupOffset=0)=>{
   attackYaw=yaw;root.rotation.y=yaw+pi;originAtRelease=p.clone()
   if(!ranged){o=targetInFront(style,attackYaw);q=o?.base.position}
-  if(ranged)metal(style,finisher,side)
-  if(style===7){voice('triangle',480,102,.19,.31);voice('noise',3300,920,.14,.23)}
+  if(ranged&&style!==7)metal(style,finisher,side)
+  if(style===7)bowSound('loose')
   if(style===8)voice('sine',510,1330,.21,.16)
   if(style===9)for(let n=0;n<4;n++)voice('noise',1300,380,.13,.09,n*.11)
   if(style===4){
@@ -1278,7 +1342,7 @@ function strike(o,held=0){
   let breaking=o.ice>0
   if(!follow){
    if(!ranged&&style>0)metal(style,finisher,side)
-   slash(true,breaking,ids,style)
+   slash(true,breaking,ids,style,volley)
   }
   if(style===5||style===3||finisher){voice('noise',540,53,.33,.58);voice('sine',166,35,.36,.48);pulse(q,ids[0]||7,broad)}
   hitStop=ranged?0:breaking||style===5||style===3?.049:style===2?.012:.024;punch=breaking||style===5?.19:.09
@@ -1364,7 +1428,7 @@ function fly(dt){
  for(let i=shots.length-1;i>=0;i--){
   let a=shots[i],u=Math.min(1,(a.time+=dt)/a.duration),from=a.orb.position.clone()
   if(u<0)continue
-  if(!a.orb.isEnabled()){a.orb.setEnabled(true);voice('noise',3900,920,.105,.12)}
+  if(!a.orb.isEnabled()){a.orb.setEnabled(true);bowSound('loose',true)}
   let end=a.back?root.position.add(new V(0,1.3,0)):a.end
   V.LerpToRef(a.origin,end,u,a.orb.position)
   if(a.kind===7){
