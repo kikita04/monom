@@ -1,21 +1,35 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 02</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.3</title>
 <style>
-*{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}body{height:100dvh;margin:0;background:radial-gradient(ellipse at 50% 43%,#fffdf6,#e8e7df 60%,#c5ccc8);font:600 13px system-ui;color:#24272c}canvas{width:100%;height:100%;position:absolute;outline:0}header,aside,nav,footer{position:absolute;left:max(5vw,env(safe-area-inset-left));top:max(6vh,env(safe-area-inset-top));pointer-events:none}b{font:900 25px Arial;letter-spacing:3px}small{display:block;letter-spacing:2px;font:600 10px monospace;margin:7px 0;color:#666d70}nav,footer{top:auto;bottom:max(6vh,env(safe-area-inset-bottom))}aside,footer{left:auto;right:max(5vw,env(safe-area-inset-right));text-align:right}button{pointer-events:auto;border:1px solid #20232b22;border-radius:25px;padding:12px 19px;background:#ffffffaa;color:inherit;font:inherit;margin:3px}button.on{background:#23262c;color:white}nav button{display:block;width:108px}#msg{position:absolute;top:50%;width:100%;text-align:center}
-@media(orientation:portrait){nav,footer{left:0;right:0;text-align:center}nav{bottom:calc(70px + env(safe-area-inset-bottom))}footer{bottom:calc(14px + env(safe-area-inset-bottom))}nav button{display:inline;width:auto}button{padding:11px 15px}aside{top:10vh}}
-section{position:absolute;left:50%;transform:translateX(-50%);bottom:2vh;white-space:nowrap}section button{padding:9px 14px;font-size:12px}@media(orientation:portrait){section{bottom:calc(126px + env(safe-area-inset-bottom))}}@media(orientation:landscape) and (max-height:480px){section{left:max(5vw,env(safe-area-inset-left));transform:none;bottom:auto;top:26vh}section button{padding:10px 13px;margin:1px}}@media(orientation:landscape) and (max-height:360px){nav button{padding:7px 10px}}</style>
-<canvas id="v"></canvas><div id="msg">モノムを呼んでいます…</div>
-<header><b>MONOM</b><small>FACE STUDY / 02</small></header><aside>ドラッグで回転<small>ピンチで拡大</small><button id="reset">正面に戻す</button></aside>
-<section><button class="on">A</button><button>B</button><button>C</button></section><nav><button class="on">無属性</button><button>炎</button><button>雷</button></nav>
-<footer><button id="run">走る</button><button id="jump">ジャンプ</button></footer>
+*{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
+body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
+canvas{position:fixed;inset:0;width:100%;height:100dvh;outline:none}
+header,#view,nav,#jump,#stick,#msg,#hint{position:fixed}
+header{top:var(--top);left:var(--l);text-shadow:0 1px 5px #123c53aa;pointer-events:none}
+b{font-size:18px;letter-spacing:2px}small{display:block;letter-spacing:3px;font:700 10px monospace;margin:3px 0}
+button,#count,#hint{border:1px solid #ffffff88;border-radius:25px;color:white;background:#123137aa;font:inherit;padding:10px 15px}
+#count{display:inline-block;padding:4px 11px;margin-top:6px;font-size:12px}#count i{color:#ffe782}
+#view{top:var(--top);right:var(--r)}nav{top:calc(var(--top) + 50px);right:var(--r)}nav button{padding:9px 13px}button.on,button:active{color:#153c41;background:#fffae6}
+#stick,#jump{border:2px solid #fff9;background:#103e4766;border-radius:50%;box-shadow:0 3px 12px #001b2026}
+#stick{width:116px;height:116px;bottom:var(--bt);left:calc(var(--l) + 18px)}
+#stick span{position:absolute;inset:32px;background:#fffdf0de;border-radius:50%;box-shadow:0 3px 8px #002d3344}
+#jump{width:78px;height:78px;bottom:calc(var(--bt) + 14px);right:calc(var(--r) + 22px);padding:0;font-size:11px}
+#jump:active{background:#fff9}#jump svg{display:block;margin:0 auto 2px}
+#msg,#hint{top:40%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none}
+#msg{background:#14383f;padding:12px 20px;border-radius:20px}#hint{top:auto;bottom:3%;font-size:12px;transition:opacity .4s}
+[hidden]{display:none!important}
+@media(orientation:portrait){#stick{left:var(--l);bottom:calc(var(--bt) + 26px)}#jump{right:calc(var(--r) + 10px);bottom:calc(var(--bt) + 43px)}#hint{bottom:0}nav{top:auto;bottom:calc(var(--bt) + 169px)}}
+@media(max-height:340px){#stick{width:102px;height:102px}#stick span{inset:26px}#hint{font-size:10px;padding:6px}}
+</style>
+<canvas id="v"></canvas>
+<header><small>MONOM　/　01</small><b>風わたる草原</b><br><span id="count"><i>◆</i>　光のかけら　0 / 6</span></header>
+<button id="view">顔を見る</button><nav><button class="on">無属性</button> <button>炎</button> <button>雷</button></nav>
+<div id="stick"><span></span></div><button id="jump"><svg width="28" height="26" viewBox="0 0 28 26"><path d="M5 13L14 4L23 13M14 5V21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>ジャンプ</button>
+<div id="hint">左で移動　•　空いた場所をなぞって視点移動</div><div id="msg">草原を準備中…</div>
 <script src="https://cdn.babylonjs.com/babylon.js" onerror="msg.textContent='通信を確認して再読み込みしてください'"></script>
 <script>
 const B=BABYLON,V=B.Vector3, c=document.querySelector('canvas'),e=new B.Engine(c,true,{alpha:true,stencil:true}),s=new B.Scene(e),pi=Math.PI
-s.clearColor=new B.Color4(0,0,0,0)
+s.clearColor=new B.Color4(.42,.78,.94,1)
 const cam=new B.ArcRotateCamera('eye',-1.36,1.47,7,new V(0,1.58,0),s)
-cam.attachControl(c,true);cam.lowerBetaLimit=.55;cam.upperBetaLimit=1.65;cam.panningSensibility=0;cam.pinchPrecision=45;cam.wheelPrecision=30
-function home(){cam.alpha=-pi/2;cam.beta=1.47;cam.radius=innerWidth>innerHeight?5.55:8.7;cam.lowerRadiusLimit=cam.radius*.49;cam.upperRadiusLimit=cam.radius*1.6}
-function resize(){e.setHardwareScalingLevel(1/Math.min(2,devicePixelRatio));e.resize();home()}
-onresize=resize;resize();cam.alpha=-1.68;reset.onclick=home
 new B.HemisphericLight('fill',new V(0,1,0),s).intensity=.65
 new B.DirectionalLight('sun',new V(.5,-.8,.65),s).intensity=.56
 new B.DirectionalLight('edge',new V(-.5,-.3,-1),s).intensity=.85
@@ -65,49 +79,46 @@ for(let y=0;y<=36;y++)for(let x=0;x<=54;x++){
 geo.applyToMesh(skin)
 let paint=new B.DynamicTexture('face',{width:1024,height:680},s,false),mask=new B.StandardMaterial('mask',s)
 paint.hasAlpha=true;mask.diffuseTexture=paint;mask.useAlphaFromDiffuseTexture=true;mask.disableLighting=true;mask.emissiveColor=B.Color3.White();mask.backFaceCulling=false;skin.material=mask
-let styleID=0,element=0,closed=false
+let element=0,closed=false
 function face(){
- const g=paint.getContext(),A=styleID===0,C=styleID===2
+ const g=paint.getContext()
  g.setTransform(1024/1500,0,0,680/1000,512,340);g.clearRect(-750,-500,1500,1000)
  const black='#0c0b14',light='#fffdf5'
  function path(d,color){g.fillStyle=color;g.fill(new Path2D(d))}
  function oval(x,y,w,h,color,r=0){g.fillStyle=color;g.beginPath();g.ellipse(x,y,w,h,r,0,2*pi);g.fill()}
  for(let side of [-1,1]){
   g.save();g.scale(side,1)
-  oval(263,-288,57,22,'#100f18',C?-.42:-.18)
+  oval(263,-288,57,22,'#100f18',-.18)
   for(let q=0;q<3;q++)oval(483+q*54,193-q*29,39-q*4,10,light,.69-q*.24)
   g.translate(318,-13)
   if(closed)path('M-181 55 Q-14 -97 171 28 Q-10 -32 -181 93Z',light)
   else{
-   let edge=new Path2D(A?'M-193 32 C-201 -125 -67 -264 61 -220 C171 -182 212 -39 174 77 Q141 170 -3 169 Q-184 168 -193 32Z':C?'M-201 -54 Q-45 -38 196 -189 C178 93 60 154 -80 121 Q-191 95 -201 -54Z':'M-181 6 C-181 -271 183 -271 183 6 C183 240 -181 240 -181 6Z')
+   let edge=new Path2D('M-181 6 C-181 -271 183 -271 183 6 C183 240 -181 240 -181 6Z')
    g.lineWidth=26;g.strokeStyle=black;g.stroke(edge);g.save();g.clip(edge)
    let base=g.createLinearGradient(0,-220,0,120);base.addColorStop(0,'#a9a7b5');base.addColorStop(.65,light)
    g.fillStyle=base;g.fillRect(-240,-260,480,520)
-   let x=A?side*48-18:-24
+   let x=-24
    let hue=g.createLinearGradient(0,-100,0,155);hue.addColorStop(0,black);hue.addColorStop(.48,['#201e29','#b72104','#855004'][element]);hue.addColorStop(1,['#888391','#ff7923','#ffe437'][element])
-   oval(x,-67,C?81:A?113:158,212,hue,.08)
-   oval(x,-94,C?51:A?77:113,175,black)
-   oval(x-40*side,C?0:-102,C?19:35,C?22:44,'white',.32*side)
-   if(!C)oval(x+52*side,60,14,14,light)
+   oval(x,-67,158,212,hue,.08)
+   oval(x,-94,113,175,black)
+   oval(x-40*side,-102,35,44,'white',.32*side)
+   oval(x+52*side,60,14,14,light)
    g.restore()
   }
   g.restore()
  }
  path('M-50 104 Q0 86 50 104 Q0 167 -50 104',black)
  oval(-13,106,18,5,'#686673')
- if(A){g.translate(0,25);g.scale(.91,.95)
+ if(running){g.translate(0,25);g.scale(.91,.95)
  path('M-236 180 Q-47 251 235 148 C151 408 -127 446 -236 180Z','#090810')
  path('M-107 304 Q-34 234 107 291 Q5 389 -107 304','#b59ca7')
  path('M-176 203 L-93 213 L-126 268Z M91 199 L175 179 L150 251Z',light)
  }else{
- path(C?'M-164 214 Q20 260 207 150 Q70 310 -164 214':'M-143 180 Q-75 246 0 175 Q83 243 143 180 Q94 271 0 205 Q-105 274 -143 180',black)
- path(C?'M82 229 L142 206 L121 269Z':'M84 223 L122 210 L104 251Z',light)
+ path('M-143 180 Q-75 246 0 175 Q83 243 143 180 Q94 271 0 205 Q-105 274 -143 180',black)
+ path('M84 223 L122 210 L104 251Z',light)
  }
  paint.update()
 }
-let modes=document.querySelectorAll('section button')
-modes.forEach((b,k)=>b.onclick=()=>{styleID=k;modes.forEach(x=>x.classList.toggle('on',b===x));face()})
-face()
 curl(tail,fur,[[0,0,0,.135],[.46,.02,.35,.17],[.83,.19,.47,.235],[1,.46,.46,.265],[.96,.645,.4,.22],[1.03,.8,.35,.185]])
 curl(tail,tip,[[1.03,.8,.35,.188],[1.01,.93,.34,.166],[1.1,1.05,.35,.12],[1.24,1.11,.35,.074],[1.32,1.24,.35,.001]])
 for(let j=0;j<3;j++)ball(body,j===1?wool:snow,0,.416+j*.075,-.04,.595,.139,.516,(j-1)*.135)
@@ -121,9 +132,152 @@ for(let i of [-1,1]){
 }
 let shade=mat('252332');shade.disableLighting=true;shade.alpha=.19
 let shadow=ball(null,shade,0,-.013,0,.91,.013,.49)
-let running=false,t=0,phase=0,j=-1
-run.onclick=()=>{running=!running;run.classList.toggle('on',running);run.textContent=running?'止まる':'走る'}
-jump.onclick=()=>{if(j<0)j=0}
+let running=false,t=0,phase=0,j=-1,closeup=false,yaw=0,tilt=.27,port=false
+const $=id=>document.getElementById(id),stick=$('stick'),jump=$('jump'),view=$('view'),hint=$('hint')
+let dx=0,dy=0,joy=null,look=null,lx,ly,keys={},stamp=6
+function release(){joy=look=null;dx=dy=0;keys={};stick.firstChild.style.transform=''}
+function resize(){
+ release();port=c.clientWidth<c.clientHeight
+ e.setHardwareScalingLevel(1/Math.min(1.65,devicePixelRatio,Math.sqrt(1450000/(c.clientWidth*c.clientHeight))))
+ e.resize()
+}
+new ResizeObserver(resize).observe(c);resize();onblur=release
+function move(q){
+ if(q.pointerId!==joy)return
+ let r=stick.getBoundingClientRect(),x=q.clientX-r.left-r.width/2,y=q.clientY-r.top-r.height/2,d=Math.max(36,Math.hypot(x,y))
+ dx=x/d;dy=-y/d;stick.firstChild.style.transform='translate('+dx*34+'px,'+(-dy*34)+'px)'
+}
+stick.onpointerdown=q=>{if(joy===null){joy=q.pointerId;stick.setPointerCapture(joy);move(q)}}
+stick.onpointermove=move
+stick.onlostpointercapture=q=>{if(joy===q.pointerId){dx=dy=0;joy=null;stick.firstChild.style.transform=''}}
+c.onpointerdown=q=>{if(look===null){look=q.pointerId;c.setPointerCapture(look);lx=q.clientX;ly=q.clientY}}
+c.onpointermove=q=>{if(look===q.pointerId){yaw+=(q.clientX-lx)*.007;tilt=Math.max(.04,Math.min(1,tilt+(q.clientY-ly)*.005));lx=q.clientX;ly=q.clientY}}
+c.onlostpointercapture=q=>{if(q.pointerId===look)look=null}
+jump.onpointerdown=()=>{if(j<0)j=0}
+onkeydown=q=>{keys[q.code]=1;if(q.code==='Space'&&!q.repeat)jump.onpointerdown()}
+onkeyup=q=>delete keys[q.code]
+let prev
+view.onclick=()=>{
+ if(closeup){[yaw,tilt]=prev}else{prev=[yaw,tilt];yaw=root.rotation.y;tilt=.06}
+ closeup=!closeup;view.textContent=closeup?'草原に戻る':'顔を見る'
+}
+let seed=946,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const {sin,cos,hypot}=Math
+s.fogMode=B.Scene.FOGMODE_LINEAR;s.fogStart=20;s.fogEnd=102;s.fogColor=col('cae9ed')
+cam.minZ=.06;cam.maxZ=175
+let mats={}
+function dye(h){return mats[h]??=mat(h,0)}
+function cyl(x,y,z,r,h,hex,top=r,n=10){
+ return put(B.MeshBuilder.CreateCylinder('',{height:h,diameterBottom:r*2,diameterTop:top*2,tessellation:n},s),null,x,y,z,dye(hex))
+}
+function rock(x,y,z,a,b,d,h){
+ let m=put(B.MeshBuilder.CreateIcoSphere('',{subdivisions:1,flat:true},s),null,x,y,z,dye(h))
+ m.scaling.set(a,b,d);m.rotation.y=rand()*6;return m
+}
+let start=s.meshes.length
+function batch(){
+ let list=s.meshes.slice(start),groups=new Map()
+ for(let m of list){if(!groups.has(m.material))groups.set(m.material,[]);groups.get(m.material).push(m)}
+ let out=[]
+ for(let a of groups.values())out.push(a.length===1?a[0]:B.Mesh.MergeMeshes(a,true,true))
+ start=s.meshes.length;return out
+}
+let floor=cyl(0,-.6,0,36,1.2,'ffffff',36,96)
+let tex=new B.DynamicTexture('meadow',1536,s,true),g=tex.getContext()
+g.fillStyle='#91c76a';g.fillRect(0,0,1536,1536)
+function dot(x,y,a,b,h){g.fillStyle=h;g.beginPath();g.ellipse(x,y,a,b,0,0,pi*2);g.fill()}
+for(let i=0;i<1700;i++)dot(rand()*1536,rand()*1536,rand()*68,rand()*53,i%2?'#468b541c':'#e5ed741e')
+for(let i=0;i<32000;i++)dot(rand()*1536,rand()*1536,1+rand()*4,1+rand()*2,i%2?'#285f432a':'#fffdb640')
+tex.update();floor.material=mat('ffffff',0);floor.material.diffuseTexture=tex
+start=s.meshes.length
+cyl(0,-2,0,125,.4,'59b4bd',125,80)
+for(let i=0;i<40;i++){
+ let a=i*2.4,r=55+rand()*29,x=sin(a)*r,z=cos(a)*r,h=9+rand()*25
+ cyl(x,h*.5-5,z,12+rand()*10,h,'548b92',1+rand()*4,7)
+ if(h>23)cyl(x,h-6,z,4,h*.18,'d5eff4',1,7)
+ for(let k=0;k<3;k++)rock(x+k*4,16+sin(i)*6+k%2*2,z,7,2+k%2,5,'fff9ee')
+}
+const obstacles=[],hideables=[]
+for(let i=0;i<26;i++){
+ let a=i*2.4,r=35.6
+ rock(sin(a)*r,-.17,cos(a)*r,2.8,1+rand()*2,2.4,'718882')
+}
+for(let i=0;i<180;i++){
+ let x=rand()*66-33,z=rand()*66-33
+ if(hypot(x,z)>34||Math.abs(x)<4)continue
+ for(let k=0;k<3;k++)rock(x+rand(),.18,z+rand(),.48,.32,.45,k===2?'68a651':'468558')
+ for(let k=0;k<6;k++)rock(x+rand()*2-1,.34+rand()*.22,z+rand(),.115,.115,.11,['fff6c5','ffaf4d','fa9191'][i%3])
+}
+for(let i=0;i<120;i++){
+ let z=rand()*47-26
+ cyl(sin(z*.22)*1.1+rand()*3-1.5,.009,z,.22+rand()*.35,.036,'c7bc91',.25+rand()*.17,7)
+}
+batch()
+function feature(x,z,r){obstacles.push({x,z,r});hideables.push({x,z,r,items:batch(),show:true})}
+for(let i=0;i<35;i++){
+ let a=i*2.4,r=11+rand()*22,x=sin(a)*r,z=cos(a)*r,h=5+rand()*4
+ if(Math.abs(x)<5||hypot(x,z-13)<9||Math.abs(Math.abs(x)-13)<3&&Math.abs(z)<4||obstacles.some(o=>hypot(x-o.x,z-o.z)<5))continue
+ cyl(x,h*.36,z,.49,h*.75,'755649',.23,7)
+ let gold=i%5===0
+ for(let k=0;k<4;k++)rock(x+sin(k*2.1)*1.46,h*(k===3?1:.74),z+cos(k*2.1)*1.3,2.6,2.45,2.6,gold?(k===3?'ffc15d':'e68740'):(k===3?'83c854':'389066'))
+ cyl(x,.013,z,2.3,.016,'69a65b',2.3,12)
+ feature(x,z,1)
+}
+for(let i of [-1,1]){
+ for(let k=0;k<4;k++){
+ let x=i*(3.6+k*2.6),z=13-k*1.35,h=[8,5,3,2][k]
+ cyl(x,.34,z,1.1,.68,'737e77',1,8)
+ cyl(x,h/2,z,.79,h,'c3c6ad',.72,8)
+ cyl(x,h-.18,z,1,.41,'697f76',1,8)
+ cyl(x,h-.74,z,.81,.18,'f9ba56',.81,8)
+ rock(x,h+.07,z,1.26,.52,1.2,'69a553')
+ feature(x,z,1.25)
+ }
+}
+let ring=put(B.MeshBuilder.CreateTorus('',{diameter:6.6,thickness:.68,tessellation:32},s),null,0,4.35,13,dye('efdbab'))
+ring.rotation.x=pi/2
+let lamp=dye('ffbe35');lamp.emissiveColor=col('f59f34')
+for(let i=0;i<12;i++)rock(3.3*sin(i*pi/6),4.35+3.3*cos(i*pi/6),12.65,.16,.16,.14,'ffbe35')
+batch()
+const pieces=[[-1.25,-12],[1,-3],[-13,0],[13,0],[0,13],[0,25]].map(([x,z])=>{
+ let m=put(B.MeshBuilder.CreatePolyhedron('',{type:1,size:.39},s),null,x,1.3,z,lamp);m.scaling.y=1.65
+ let halo=put(B.MeshBuilder.CreateTorus('',{diameter:1.55,thickness:.047,tessellation:24},s),m,0,0,0,dye('fffacd'));halo.rotation.x=.7
+ return m
+})
+let got=0
+root.position.z=-20;root.rotation.y=pi
+function step(dt,air){
+ let p=root.position,X=dx+(keys.KeyD||0)-(keys.KeyA||0),Y=dy+(keys.KeyW||0)-(keys.KeyS||0),d=hypot(X,Y)
+ let was=running;running=d>.12
+ if(running!==was)face()
+ if(running){
+  if(closeup)view.click()
+  let a=yaw+Math.atan2(X,Y),v=dt*8.5*Math.min(1,d)
+  p.x+=sin(a)*v;p.z+=cos(a)*v
+  root.rotation.y+=Math.atan2(sin(a+pi-root.rotation.y),cos(a+pi-root.rotation.y))*Math.min(1,dt*19)
+  for(let o of obstacles){let x=p.x-o.x,z=p.z-o.z,r=hypot(x,z)||.001;if(r<o.r){p.x=o.x+x*o.r/r;p.z=o.z+z*o.r/r}}
+  let k=Math.max(1,hypot(p.x,p.z)/34.3);p.x/=k;p.z/=k
+ }
+ shadow.position.set(p.x,.043,p.z)
+ for(let m of pieces)if(m.isEnabled()){
+  m.rotation.y=t*1.7;m.position.y=1.4+.18*sin(t*3+m.position.z)
+  if(hypot(m.position.x-p.x,m.position.z-p.z)<1.7){
+   m.setEnabled(false);got++;$('count').innerHTML='<i>◆</i>　光のかけら　'+got+' / 6'
+   if(got===6){hint.textContent='光のかけらを全部集めた！';stamp=t+4}
+  }
+ }
+ hint.style.opacity=t<stamp?1:0
+ cam.alpha=-pi/2-yaw;cam.beta=pi/2-tilt
+ cam.radius=closeup?(port?7:4.9):(port?12.8:10.8)
+ cam.fov=closeup?.8:(port?1.14:.95)
+ cam.target.set(p.x,(closeup?1.7:port?3.6:2.64)+air*.8,p.z)
+ for(let o of hideables){
+  let x=o.x-p.x,z=o.z-p.z,l=-x*sin(yaw)-z*cos(yaw)
+  let visible=!(l>0&&l<cam.radius+2&&Math.abs(x*cos(yaw)-z*sin(yaw))<o.r+2.45)
+  if(o.show!==visible){o.show=visible;o.items.forEach(m=>m.setEnabled(visible))}
+ }
+}
+face()
 let buttons=document.querySelectorAll('nav button')
 buttons.forEach((b,k)=>b.onclick=()=>{element=k;face();buttons.forEach(x=>x.classList.toggle('on',x===b));for(let m of [tip,gem,iris]){m.diffuseColor=col(k?['','ff5017','ffbf04'][k]:m.name);m.emissiveColor=m.diffuseColor.scale(k?.47:.12)}})
 s.executeWhenReady(()=>msg.remove())
@@ -131,7 +285,7 @@ e.runRenderLoop(()=>{
  let dt=Math.min(.05,e.getDeltaTime()/1000);t+=dt;phase+=dt*10
  if(j>=0)j+=dt/.78;if(j>1)j=-1
  let air=j<0?0:4*j*(1-j),stride=running?Math.sin(phase):0
-  cam.target.y=1.58+.65*air;root.position.y=.99*air+.093*stride*stride;shadow.scaling.x=.91-air*.33
+  step(dt,air);root.position.y=2.1*air+.093*stride*stride;shadow.scaling.x=.91-air*.33
  body.position.y=.89+.023*Math.sin(t*3);body.rotation.x=running?-.195:0;body.rotation.y=stride*.125
  head.rotation.z=.063*Math.sin(t*1.7);head.rotation.x=running?.145:.028*Math.cos(t*3)
  tail.rotation.x=.2*Math.sin(4*t)+air*.32;tail.rotation.y=.26*Math.cos(t*2.7)
