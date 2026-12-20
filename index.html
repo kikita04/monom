@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.3</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.4</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -583,9 +583,51 @@ const timbres=[
  [1200,.49,.22],[670,.46,.28],[1650,.31,.195],
  [2130,.18,.085],[1570,.39,.11],[1780,.26,.155]
 ]
+// Cache synthesized steel and friction together for short mobile attack intervals.
+const swordBuffers=[]
+function swordSound(style,accent,hand){
+ const fast=style===2,heavy=style===3
+ let clip=swordBuffers[style]
+ if(!clip){
+  const rate=32000,len=fast?.36:heavy?.81:.59
+  clip=ac.createBuffer(1,Math.ceil(rate*len),rate)
+  let data=clip.getChannelData(0),seed=415+style
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1
+  let low=0,mid=0,prev=0,peak=0
+  for(let i=0;i<data.length;i++){
+   let t=i/rate/len,w=random()
+   low+=.041*(w-low);mid+=.32*(w-mid)
+   let cut=Math.min(1,t/.026)*Math.exp(-13*t)
+   let hiss=Math.min(1,t/.112)*Math.exp(-8*t)
+   data[i]=((w-prev)*.29+(w-mid)*.28)*hiss+((mid-low)*1.36+low*(heavy?3.6:2.2))*cut
+   prev=w
+  }
+  // Attack cluster, sliding edge highlights and two slowly beating tail modes.
+  for(let [hz,amp,start,decay] of [[1728,.10,0,.056],[1844,.084,0,.049],[3610,.142,.003,.094],[4208,.07,.002,.067],[6360,.066,.01,.1],[4930,.086,.034,.165],[5480,.063,.05,.117],[6650,.077,.075,.133],[7600,.079,.1,.12],[8730,.057,.104,.105],[9000,.044,.125,.087],[3265,.072,.11,.215],[3273,.031,.135,.18],[2783,.046,.145,.196],[3402,.022,.156,.156]]){
+   let ph=random()*Math.PI
+   for(let i=Math.ceil(start*len*rate);i<data.length;i++){
+    let t=i/rate/len-start
+    ph+=2*Math.PI*hz/rate*(1+.009*Math.exp(-t*38)+.0012*Math.sin(t*53))
+    data[i]+=amp*Math.sin(ph)*Math.min(1,t/(start<.02?.005:.037))*Math.exp(-t/decay)
+   }
+  }
+  for(let i=0;i<data.length;i++){
+   data[i]=Math.tanh(data[i]*1.6)*Math.min(1,(data.length-i)/850)
+   peak=Math.max(peak,Math.abs(data[i]))
+  }
+  for(let i=0;i<data.length;i++)data[i]/=peak
+  swordBuffers[style]=clip
+ }
+ let src=ac.createBufferSource(),g=ac.createGain()
+ src.buffer=clip
+ src.playbackRate.value=(fast?1.09:heavy?.815:accent?.925:1)*(hand?1.012:.988)*(.99+Math.random()*.02)
+ g.gain.value=fast?.49:heavy?.69:accent?.64:.56
+ src.connect(g);g.connect(bus);src.start()
+}
 function metal(style,accent,hand){
  const spec=timbres[style]
  if(!spec||!bus||!volume)return
+ if(style>=1&&style<=3)return swordSound(style,accent,hand)
  let [base,tail,amp]=spec
  let pitch=base*(hand?1.022:.982)*(accent?.87:1)*(1+.014*(Math.random()-.5))
  if(accent){amp*=1.14;tail*=1.18}
