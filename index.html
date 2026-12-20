@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.7</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -54,15 +54,35 @@ nav{display:flex;flex-direction:column;gap:4px}nav button{font-size:12px}
 #caption{bottom:var(--bt);left:50%;transform:translateX(-50%);background:#102838cd;text-align:center;white-space:nowrap;border-radius:16px;padding:10px 21px}#drops{margin-top:5px}
 @media(orientation:portrait){nav{top:var(--top);right:calc(var(--r) + 2px);margin-top:46px}#target{top:calc(var(--top) + 148px)}}
 @media(max-height:350px){#caption{bottom:5px}nav button{padding:6px 10px}nav{top:calc(var(--top) + 42px)}}
+#armory{color:#f5f9f1;background:#102e36f5;border:1px solid #9bc8c6;border-radius:20px;padding:14px 20px;width:min(620px,94vw);max-height:96dvh;overflow:auto;font-size:12px;touch-action:pan-y}
+#armory *{touch-action:pan-y}#armory::backdrop{background:#0a1c2b66}
+.wtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+#arsenal{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#rack{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#rack button{padding:7px 1px;border-radius:10px;border-color:#a1cdd748}
+#rack button.on{background:#ffd688;color:#142b31}
+#panel{padding:5px 4px}#weaponName{font-size:18px}#metres{color:#b9dddf;padding:3px 0}
+#stats div{display:flex;align-items:center;gap:8px;margin:6px 0}
+#stats span{background:#35535b;border-radius:5px;height:6px;flex:1}#stats i{background:#75e9d0;height:100%;display:block;border-radius:6px}#stats strong{min-width:24px;text-align:right}
+#about{line-height:1.4;color:#d9ece7;min-height:34px}
+#assign{background:#f7e7c4;color:#182e31;width:100%;margin-top:6px}
+#swap{color:#ffe4a9}nav button{padding:8px 10px}
+@media(orientation:portrait){#arsenal{grid-template-columns:1fr}#target{top:calc(var(--top) + 166px)}#rack button{padding:10px 1px}}
+@media(max-height:350px){#armory{padding:7px 15px}#jump{bottom:calc(var(--bt) + 32px)}nav button{padding:5px 8px}#target{font-size:10px}}
 </style>
 <canvas id="v"></canvas><canvas id="impact" style="pointer-events:none"></canvas>
 <header><small>MONOM　/　01</small><b>風わたる草原</b><div id="hud"></div><br><span id="count"><i>◆</i>　光のかけら　0 / 6</span></header>
-<button id="view">顔を見る</button><nav><button id="style">近接</button> <button id="build">無属性</button></nav>
+<button id="view">顔を見る</button><nav><button id="style">武器</button><button id="swap">持ち替え</button> <button id="build">無属性</button></nav>
 <div id="target" hidden></div><button id="attack">攻撃</button>
+<dialog id="armory">
+ <div class="wtop"><b>武器を選ぶ</b><button id="cancelArm">閉じる</button></div>
+ <div id="arsenal"><div id="rack"></div><div id="panel">
+ <strong id="weaponName"></strong><div id="metres"></div><div id="stats"></div>
+ <div id="about"></div><button id="assign">装備</button></div></div></dialog>
 <dialog id="menu"><div id="bar"><button id="gallery">魔物図鑑</button><button id="back">草原に戻る</button></div><p id="desc"></p><div id="params"></div><h2>属性装備　/　2枠</h2><div id="details"></div><div id="choices"></div><label>効果音 <input id="vol" type="range" min="0" max="100"></label><details><summary id="records"></summary><div id="list"></div></details></dialog>
 <div id="ex"><button id="exit">戻る</button><div id="caption"><b id="species"></b><div id="drops"></div></div><button id="previous">‹</button><button id="next">›</button></div>
 <div id="stick"><span></span></div><button id="jump"><svg width="28" height="26" viewBox="0 0 28 26"><path d="M5 13L14 4L23 13M14 5V21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>ジャンプ</button>
-<div id="hint">近接・範囲・遠距離を切り替えて戦おう</div><div id="msg">草原を準備中…</div>
+<div id="hint">右上の武器名で選択　⇄ で持ち替え</div><div id="msg">草原を準備中…</div>
 <script src="https://cdn.babylonjs.com/babylon.js" onerror="msg.textContent='通信を確認して再読み込みしてください'"></script>
 <script>
 const B=BABYLON,V=B.Vector3, c=document.querySelector('canvas'),e=new B.Engine(c,true,{alpha:true,stencil:true}),s=new B.Scene(e),pi=Math.PI
@@ -323,13 +343,167 @@ const traits=['最大HP＋10','周囲に爆炎・燃焼','感電と連鎖','毒�
 const fusions={'1-2':'爆雷','1-3':'毒爆','2-3':'麻痺毒','1-4':'蒸気爆発','2-4':'雷氷','3-4':'凍毒','2-5':'水雷','1-6':'火炎旋風','4-6':'吹雪','3-6':'猛毒嵐','1-9':'黒炎','9-10':'虚無','7-16':'噴火','6-13':'音速嵐','5-8':'生命の泉','12-16':'破晶弾'}
 for(let i=1;i<=16;i++)for(let j=i+1;j<=16;j++)fusions[i+'-'+j]??=skills[i]+' × '+skills[j]
 let mode=0,chain=0,lastBlow=-5,entry=0,showing=null
-const styles=['近接','範囲','遠距離'],reach=[4.6,6.3,13],cool=[.39,.82,.56],rate=[1,.8,.58]
-function modeUI(){
- $('style').textContent=styles[mode]+'　›';$('attack').textContent=['爪撃','旋回','魔弾'][mode]
- $('desc').textContent=styles[mode]+'　'+reach[mode]+' m　威力 '+Math.round(rate[mode]*100)+'%　間隔 '+cool[mode]+'秒'
+const weapons=[
+ ['素手',55,0,10,85,'爪撃','左右交互に引っ掻く。隙が小さい。'],
+ ['片手剣',65,0,20,65,'斬撃','左右の斬撃から、3撃目で強く斬り下ろす。'],
+ ['双剣',40,0,15,95,'連斬','短い間隔で左右の刃を交互に振る。'],
+ ['大剣',95,0,45,10,'重斬','振りかぶって正面を広く薙ぎ払う。'],
+ ['大鎌',55,10,60,25,'旋刈','回転しながら全方位を刈り取る。'],
+ ['ハンマー',100,0,45,5,'粉砕','叩きつけた地点から衝撃波。敵を押し戻す。'],
+ ['槍',65,40,5,40,'貫突','一直線に並んだ敵をまとめて貫く。'],
+ ['弓',60,65,5,20,'射撃','弦を引き絞って遠くの敵を狙い撃つ。'],
+ ['杖',30,55,40,25,'魔弾','魔力の球が着弾時に広がる。'],
+ ['ブーメラン',35,45,35,35,'投擲','往復で命中。帰り道にいる敵にも当たる。']
+]
+const reach=weapons.map(w=>+(4.6+w[2]*.16).toFixed(2)),cool=weapons.map(w=>+(.88-.0066*w[4]).toFixed(3)),rate=weapons.map(w=>Math.pow(w[1]/55,1.42))
+const span=weapons.map(w=>.46+w[3]*.084),grips=[],armory=$('armory')
+let chosen=[1,7],slot=0,preview=1,windup=null,animation=.3,comboStep=0,lastCut=-5
+try{let data=JSON.parse(localStorage.getItem('monom.equip.08'));if(data?.length===3&&data.every(n=>Number.isInteger(n)&&weapons[n])&&data[2]<2){chosen=data.slice(0,2);slot=data[2]}}catch{}
+const steel=dye('b7daf4'),brass=dye('e69730'),obsi=dye('342c4a'),wood=dye('894231'),trim=dye('ffdb78')
+function forge(kind){
+ let g=bone(null)
+ const box=(m,x,y,z,w,h,d,rz=0)=>{let a=put(B.MeshBuilder.CreateBox('',{width:w,height:h,depth:d},s),g,x,y,z,m);a.rotation.z=rz;return a}
+ const rod=(m,y,h,r)=>put(B.MeshBuilder.CreateCylinder('',{height:h,diameter:r*2,tessellation:9},s),g,0,y,0,m)
+ const point=(m,x,y,z,w,h)=>put(B.MeshBuilder.CreateCylinder('',{height:h,diameterTop:0,diameterBottom:w,tessellation:4},s),g,x,y,z,m)
+ if(kind===9){
+  for(let i of [-1,1]){
+   box(obsi,.26,i*.46,0,.27,1.19,.14,-i*.55)
+   box(brass,.145,i*.48,-.012,.075,1.05,.16,-i*.55)
+   box(gem,.51,i*.89,0,.28,.18,.155,-i*.55)
+  }
+  jewel(g,0,0,-.08,.15);return g
+ }
+ rod(obsi,0,.59,.09);rod(brass,-.3,.11,.125)
+ if(kind<=3){
+  let L=[0,1.72,1.19,2.66][kind],W=[0,.32,.25,.68][kind]
+  box(brass,0,.33,0,W+.49,.12,.2)
+  for(let i of [-1,1])box(trim,i*(W/2+.16),.4,0,.125,.27,.17,-i*.51)
+  box(steel,0,.38+L*.42,0,W,L*.84,.109)
+  point(steel,0,.38+L*.92,0,W*1.4,L*.17).scaling.z=.36
+  for(let i of [-1,1]){
+   box(obsi,0,.37+L*.36,.057*i,W*.43,L*.72,.024)
+   box(gem,0,.5+L*.32,.074*i,.046,L*.62,.019)
+   jewel(g,0,.36,.115*i,.126)
+  }
+ }else if(kind===7){
+  for(let i of [-1,1]){
+   curl(g,wood,[[0,.18*i,0,.094],[-.25,.71*i,0,.11],[-.17,1.11*i,0,.074],[.14,1.44*i,0,.044]])
+   curl(g,brass,[[-.25,.71*i,0,.117],[-.22,.88*i,0,.106]])
+   jewel(g,.14,1.44*i,0,.098)
+  }
+  g.string=bone(g)
+ }else{
+  rod(wood,.79,2.26,.072);rod(obsi,.97,1.31,.083)
+  for(let y of [.29,1.48,1.61,1.83])rod(brass,y,.09,.115)
+  if(kind===4){
+   curl(g,steel,[[-.31,1.97,0,.04],[.14,1.98,0,.24],[.81,1.82,0,.19],[1.38,1.37,0,.11],[1.7,.61,0,.002]],5)
+   curl(g,obsi,[[-.35,2.04,0,.05],[.17,2.07,0,.18],[.85,1.9,0,.125],[1.44,1.41,0,.035]])
+   jewel(g,0,1.99,-.19,.16)
+  }else if(kind===5){
+   box(obsi,0,1.98,0,1.36,.81,.77)
+   for(let i of [-1,1]){box(brass,.56*i,1.98,0,.13,.9,.86);box(steel,.78*i,1.98,0,.26,.95,.92);jewel(g,0,1.98,.4*i,.21)}
+   rod(trim,2.41,.12,.23)
+  }else if(kind===6){
+   rod(wood,2.41,1.34,.061);rod(brass,3.05,.19,.11)
+   point(steel,0,3.53,0,.51,.93);jewel(g,0,3.13,-.11,.13)
+   curl(g,dye('cb3141'),[[0,3,0,.092],[.26,2.83,.08,.095],[.44,2.35,.02,.027]])
+  }else{
+   let hoop=put(B.MeshBuilder.CreateTorus('',{diameter:.87,thickness:.1,tessellation:24},s),g,0,2.16,0,brass);hoop.rotation.x=pi/2
+   jewel(g,0,2.16,0,.212)
+   for(let i of [-1,1])box(trim,.33*i,1.95,0,.12,.7,.13,-.55*i)
+  }
+ }
+ return g
 }
-$('style').onclick=()=>{mode=(mode+1)%3;modeUI();note($('desc').textContent)}
-modeUI()
+function rebuild(){
+ for(let v of grips)v.g.dispose()
+ grips.length=0
+ if(!mode)return
+ for(let i of mode===2?[0,1]:[0]){
+  let g=forge(mode);g.parent=body;grips.push({g,i})
+  if(mode===7)for(let j of [-1,1]){let line=put(B.MeshBuilder.CreateCylinder('',{height:1,diameter:.023,tessellation:5},s),g.string,0,0,0,snow);line.sign=j}
+ }
+}
+function modeUI(){
+ mode=chosen[slot];let w=weapons[mode]
+ $('style').textContent=w[0]+'  ▾';$('swap').textContent='⇄ '+weapons[chosen[1-slot]][0];$('attack').textContent=w[5]
+ $('desc').textContent=w[0]+'　'+reach[mode].toFixed(1)+' m　間隔 '+cool[mode].toFixed(2)+' 秒'
+ try{localStorage.setItem('monom.equip.08',JSON.stringify([...chosen,slot]))}catch{}
+ resetArms();rebuild();animateHands(0);comboStep=0
+}
+function selectWeapon(k){
+ preview=k
+ let w=weapons[k]
+ $('weaponName').textContent=w[0]
+ $('about').textContent=w[6]
+ $('metres').textContent=reach[k].toFixed(1)+' m　／　'+cool[k].toFixed(2)+' 秒ごと'
+ $('stats').innerHTML=['威力','距離','範囲','速度'].map((n,i)=>'<div>'+n+'<span><i style="width:'+w[i+1]+'%"></i></span><strong>'+w[i+1]+'</strong></div>').join('')
+ Array.from($('rack').children).forEach((btn,i)=>btn.classList.toggle('on',i===k))
+ $('assign').textContent='装備して戻る'
+}
+weapons.forEach((w,i)=>{let button=document.createElement('button');button.textContent=w[0];button.onclick=()=>selectWeapon(i);$('rack').append(button)})
+$('style').onclick=()=>{release();selectWeapon(mode);armory.showModal()}
+$('cancelArm').onclick=()=>armory.close()
+function changeWeapon(k){
+ if(windup)windup=null
+ swing=0
+ if(k===chosen[1-slot])slot=1-slot
+ else chosen[slot]=k
+ modeUI();note($('desc').textContent,1.4)
+}
+$('assign').onclick=()=>{changeWeapon(preview);armory.close()}
+$('swap').onclick=()=>changeWeapon(chosen[1-slot])
+function animateHands(f){
+ if(!mode)return
+ let u=swing>0?1-swing/animation:0,h=sin(pi*u),p=Math.min(1,Math.max(0,(u-.16)/.57)),cut=p*p*(3-2*p)
+ let heavy=mode===3||mode===5
+ let two=heavy||mode===6||mode===4
+ if(mode===4)body.rotation.y+=pi*2*(u*u*(3-2*u))
+ else body.rotation.y+=(mode===7?.42:mode===6?.32:mode===2?(side?1:-1)*.76:.61)*h*(1-2*cut)
+ for(let {g,i} of grips){
+  let a=arms[i],sg=i?1:-1,q=mode===2&&side!==i?0:h
+  let x=sg*.64,y=-.23,z=-.35,rx=-.57,rz=-sg*.34,ry=.55
+  if(mode===1||mode===2){
+   let overhead=mode===1&&comboStep===3
+   rx-=q*(overhead?2.5*cut:1.03);rz+=sg*q*(overhead?.2:2.55*(cut-.43));z-=q*.52;y+=q*.38
+   ry+=q*.5
+  }else if(two){
+   x=-.49+.26*h;z=-.63-.24*h;y=.02+.14*h
+   if(mode===6){rx=-1.13-.44*h;z-=.39*h;rz=-.18+.18*h;ry=0}
+   if(mode===4){rx=-.31-h;rz=-.45-.87*h;ry=.83}
+   if(mode===3){rx=-.16-1.49*q;rz=-.43+q*(cut-.35)*2.24;ry=.8}
+   if(mode===5){rx=-.38+q*(1.41-3.6*cut);rz=-.47+.42*q;ry=0}
+  }else if(mode===7){
+   x=.41-.13*h;z=-.8-.21*h;y=.27;rx=0;rz=-.16;ry=-pi/2
+   let draw=.22+.56*Math.max(0,1-Math.abs(u-.5)*2)
+   if(u>.52)draw=.21
+   for(let line of g.string.getChildren()){
+    line.position.set(.14+draw/2,line.sign*.72,0);line.scaling.y=hypot(draw,1.44);line.rotation.z=line.sign*Math.atan2(draw,1.44)
+   }
+   arms[1].rotation.set(1.45-draw,-.3,.14)
+  }else if(mode===8){rx=-.29-1.02*q;rz=-.39;ry=-.26;y+=q*.26}
+  else if(mode===9){g.setEnabled(!shots.some(s=>s.kind===9));rx=.28;ry=-.7+q*2;z-=.49*q;y+=.55*q}
+  let restPose=1-h
+  if(mode===1||mode===2){
+   ry=sg*(.16+.4*q);rz-=sg*.51*(1-q)
+   if(mode===1&&comboStep===2)rz+=q*(cut-.43)*5.1
+  }else{
+   if(mode===7){x=-.82+.4*h;rz=.61-.5*h;z=-.47-.4*h;ry=-.12-h*1.45;y=.45-.15*h}
+   if(mode===8){x=-.72+.28*h;rz=.59-.23*h;ry=-.18}
+   if(mode===9){rz=1.22-.9*h;ry=-.3+h;x=-.82; y=.04}
+   if(two){rz=-rz+.34*restPose;ry=-ry*.55;x+=.22*restPose;z+=.14*restPose;if(mode===4){g.scaling.x=-1;ry=.12;rz=.48+.66*h};if(mode===6)rx+=.64*restPose}
+  }
+  g.position.set(x,y,z);g.rotation.set(rx,ry,rz)
+  function aim(arm,pos){
+   const v=pos.subtract(arm.position)
+   arm.scaling.y=v.length()/.63
+   arm.rotationQuaternion=B.Quaternion.FromUnitVectorsToRef(new V(0,-1,0),v.normalize(),new B.Quaternion())
+  }
+  aim(a,g.position)
+  if(two){g.computeWorldMatrix(true);let rot=B.Quaternion.FromEulerAngles(rx,ry,rz);let grip=new V(0,.28,0);grip.rotateByQuaternionToRef(rot,grip);aim(arms[1],g.position.add(grip))}
+ }
+}
+function resetArms(){for(let a of arms){a.rotationQuaternion=null;a.scaling.y=1}}
 const saveKey='monom.meadow.04'
 let levels=[0,0,0,0],slots=[],book=[]
 try{let data=JSON.parse(localStorage.getItem(saveKey));if([4,5,20].includes(data?.levels?.length))({levels,slots,book}=data)}catch{}
@@ -373,7 +547,7 @@ function glass(breaking){
  }
  voice('noise',breaking?5100:1800,breaking?1250:6300,.23,.23,.04)
 }
-function slash(hit,breaking){
+function slash(hit,breaking,slots){
  let r=.88+Math.random()*.23
  voice('noise',350*r,4200*r,.15,.27,0,.032)
  if(!hit)return
@@ -620,7 +794,7 @@ function burst(q,kind='strike',slots=[],style=mode){
  let fire=slots.includes(1),zap=slots.includes(2),venom=slots.includes(3)
  if(kind==='tick'){venom=true;fire=zap=false}
  const links=zap&&q?mobs.filter(o=>o.life>0&&o.base.position!==q&&dist(o.base.position,q)<=9).map(o=>o.base.position.add(new V(0,1.5,0))).slice(0,6):[]
- bursts.push({melee:style!==2,ids:kind==="tick"?[]:slots.slice(),center,origin,a,dir,fire,zap,venom,links,kind,ice:kind==="break"||kind==="strike"&&slots.includes(4),broken:kind==="break",start:t,hit:!!q,seed:rand()*1000,p:Array.from({length:32},()=>[rand()*2*pi,rand(),rand(),rand()])})
+ bursts.push({weapon:style,melee:style<7,ids:kind==="tick"?[]:slots.slice(),center,origin,a,dir,fire,zap,venom,links,kind,ice:kind==="break"||kind==="strike"&&slots.includes(4),broken:kind==="break",start:t,hit:!!q,seed:rand()*1000,p:Array.from({length:32},()=>[rand()*2*pi,rand(),rand(),rand()])})
  if(bursts.length>18)bursts.shift()
 }
 let wasPainted=false
@@ -753,13 +927,18 @@ function paintFX(){
    }
   }
   if(!tick&&age<.32&&b.melee){
-   for(let k=-1;k<=1;k++){
+   let count=b.weapon===0?1:0
+   for(let k=-count;k<=count;k++){
     let f=(age-(k+1)*.013)/.28
     if(f<=0||f>=1)continue
     let lo=Math.max(0,(f-.43)/.57),hi=Math.min(1,f/.39),pts=[]
     for(let n=0;n<=22;n++){
      let z=lo+(hi-lo)*n/22,x=(z-.5)*3.45*dir,y=1.35-2.55*z+.26*k+.37*sin(z*pi)
-     pts.push([x,y,Math.pow(sin(pi*n/22),.77)*(.1+.06*(1-f))])
+     if(b.weapon===4){x=(z-.5)*8;y=.48*cos(z*pi*2)}
+     if(b.weapon===3){x=(z-.5)*5*dir;y=1.47-3*z}
+     if(b.weapon===5){x=(z-.5)*.44;y=3.1*z-2.55}
+     if(b.weapon===6){x=(z-.5)*.97;y=1.5-z*2.6}
+     pts.push([x,y,Math.pow(sin(pi*n/22),.77)*(.1+.06*(1-f))*(b.weapon===3||b.weapon===5?2:1)])
     }
     for(let [color,r,opacity] of [[fire?'#ff4200':b.ice?'#007cc5':venom?'#8121e7':zap?'#ffac00':'#2f6585',2.1,.43],[fire?'#ffc544':venom?'#ed9bff':zap?'#fff45d':'#a3eaff',1.22,.95],['#fffef7',.63,1]]){
      ctx.beginPath()
@@ -795,21 +974,45 @@ function explode(o){
 }
 function strike(o){
  let style=mode,p=root.position,q=o?.base.position,ids=slots.slice(),pair=combo(),has=k=>ids.includes(k)
- let radius=has(2)?9:has(6)||has(13)||has(14)?6:has(1)||has(5)||has(7)?5:has(15)?4:1.6
- delay=cool[mode];swing=.31;side=1-side
- let breaking=!!o&&o.ice>0;slash(!!o,breaking)
+ let radius=has(2)?9:has(6)||has(13)||has(14)?6:has(1)||has(5)||has(7)?5:has(15)?4:0
+ const broad=span[style],ranged=style>=7
+ delay=cool[style];animation=Math.min(.76,delay*.94);swing=animation;side=1-side
+ comboStep=style===1&&t-lastCut<.95?comboStep%3+1:1;lastCut=t
+ const finisher=style===1&&comboStep===3
  if(o)root.rotation.y=Math.atan2(p.x-q.x,p.z-q.z)
- if(mode===1)pulse(p,element||0,6.3)
- if(mode===2){
-  let end=q?q.clone():p.add(new V(-sin(root.rotation.y)*13,0,-cos(root.rotation.y)*13))
-  let orb=ball(null,dye(element?colors[element]:'ffe9ba'),p.x,1.5,p.z,.29)
-  shots.push({orb,origin:p.clone(),end,time:0,duration:Math.max(.09,dist(p,end)/32),o,hit})
-  voice('sine',780,180,.23,.14);return
- }
- hit()
+ let attackYaw=root.rotation.y
+ let lag=[.14,.35,.26,.46,.37,.55,.36,.51,.36,.24][style]*animation
+ if(style===7)voice('noise',430,1200,lag+.04,.17,0,lag*.75)
+ else voice('noise',style===5?150:310,style===6?3400:1300,lag+.09,.22,0,Math.max(.02,lag*.78))
+ windup={enemy:o?.base,remaining:lag,release:()=>{
+  if(style===0||style===2)voice('noise',540,3200,.08,.15)
+  if(style===7){voice('triangle',480,102,.19,.31);voice('noise',3300,920,.14,.23)}
+  if(style===8)voice('sine',510,1330,.21,.16)
+  if(style===9)for(let n=0;n<4;n++)voice('noise',1300,380,.13,.18,n*.11)
+  if(style===4)pulse(p,element,reach[4])
+  if(ranged){
+   let end=q&&o.life>0?q.clone():p.add(new V(-sin(attackYaw)*reach[style],0,-cos(attackYaw)*reach[style]))
+   let orb=bone(null)
+   if(style===7){
+    curl(orb,wood,[[0,0,.61,.048],[0,0,-.55,.048]])
+    let arrow=put(B.MeshBuilder.CreateCylinder('',{height:.41,diameterBottom:.3,diameterTop:0,tessellation:4},s),orb,0,0,-.68,steel);arrow.rotation.x=-pi/2
+    for(let i of [-1,1])ball(orb,gem,.084*i,0,.46,.076,.035,.21)
+   }else if(style===8){
+    ball(orb,element?dye(colors[element]):gem,0,0,0,.32)
+    put(B.MeshBuilder.CreateTorus('',{diameter:.94,thickness:.062,tessellation:16},s),orb,0,0,0,trim).rotation.x=.78
+   }else{let disk=forge(9);disk.parent=orb;disk.rotation.x=pi/2}
+   let origin=p.clone();origin.y+=1.3;end.y=1.54
+   orb.position.copyFrom(origin)
+   shots.push({kind:style,orb,origin,end,time:0,duration:Math.max(.12,dist(p,end)/[42,29,32][style-7]),o,hit,back:false,ids})
+  }else hit()
+ }}
  function hit(){
-  if(!o||o.life<=0){if(style!==2)burst(null,'strike',ids);return}
-  hitStop=style===2?0:breaking?.053:.026;punch=breaking?.19:.1
+  if(!o||o.life<=0||(!ranged&&dist(p,q)>reach[style]+.55)){if(!ranged)burst(null,'strike',ids,style);return}
+  let breaking=o.ice>0
+  slash(true,breaking,ids)
+  if(style===5||style===3||finisher){voice('noise',540,53,.33,.58);voice('sine',166,35,.36,.48);pulse(q,ids[0]||7,broad)}
+  if([1,2,3,4,6].includes(style))voice('triangle',style===3?740:1740,style===3?210:970,.22,.12)
+  hitStop=ranged?0:breaking||style===5||style===3?.049:style===2?.012:.024;punch=breaking||style===5?.19:.09
   let center=q.clone(),origin=p.clone()
   burst(q,breaking?'break':'strike',ids,style)
   if(fusions[pair]&&!book.includes(pair)){book.push(pair);equip();note('融合発見　'+fusions[pair])}
@@ -821,7 +1024,10 @@ function strike(o){
    if(b.life<=0)continue
    let pos=b.base.position,d=dist(pos,center),r=dist(origin,pos),ray=dist(origin,center)||1
    let beam=has(10)&&r<=15&&((pos.x-origin.x)*(center.x-origin.x)+(pos.z-origin.z)*(center.z-origin.z))>0&&Math.abs((pos.x-origin.x)*(center.z-origin.z)-(pos.z-origin.z)*(center.x-origin.x))/ray<1.65
-   if((style===1?r>6.3:d>radius)&&!beam){
+   let aligned=((pos.x-origin.x)*(center.x-origin.x)+(pos.z-origin.z)*(center.z-origin.z))/ray
+   let width=Math.abs((pos.x-origin.x)*(center.z-origin.z)-(pos.z-origin.z)*(center.x-origin.x))/ray
+   let direct=b===o||(style===4?r<=reach[4]:style===6?aligned>0&&r<=reach[6]&&width<broad:style===3||style===1?aligned>0&&r<=reach[style]&&width<broad:d<=broad)
+   if(!direct&&d>radius&&!beam){
     if(!has(10)||reflected||d>6)continue
     reflected=true
    }
@@ -839,10 +1045,11 @@ function strike(o){
    if(has(14))push(b,b===o?origin:center,b===o?1:-Math.min(d,2.8))
    if(has(15)){b.mist=2.5;b.echo=.26;b.echoPower=Math.ceil(power*.28*rate[style])}
    if(has(16)&&!(b.bomb>0)){b.bomb=.86;b.bombPower=Math.ceil(power*.84*rate[style])}
-   let dmg=Math.round((power+(smash?19:0)+(has(4)&&has(1)?14:0)+(has(1)?6:0)+(has(2)?b.wet>0?15:4:0)+(crack?22:0))*rate[style]*(b===o||style===1?1:.57))
+   let dmg=Math.round((power+(smash?19:0)+(has(4)&&has(1)?14:0)+(has(1)?6:0)+(has(2)?b.wet>0?15:4:0)+(crack?22:0))*rate[style]*(direct?1:.57)*(finisher?1.42:1))
    if(has(8)||has(9))hp=Math.min(maxhp,hp+Math.ceil(Math.min(b.life,dmg)*(has(9)?.27:.1)))
    if(crack){glass(true);sparks(pos,colors[12],1,8)}
    if(b!==o&&ids.length)sparks(pos,colors[ids[0]],1,3)
+   if(style===5)push(b,origin,1.48)
    damage(b,dmg)
   }
  }
@@ -865,10 +1072,25 @@ function statuses(o,dt){
  for(let key of ['wet','mist','crystal'])if(o[key]>0)o[key]-=dt
 }
 function fly(dt){
+ if(windup&&(windup.remaining-=dt)<=0){let strikeNow=windup;windup=null;strikeNow.release()}
  for(let i=shots.length-1;i>=0;i--){
   let a=shots[i],u=Math.min(1,(a.time+=dt)/a.duration)
-  V.LerpToRef(a.origin,a.o?.base.position||a.end,u,a.orb.position);a.orb.position.y=1.6+sin(pi*u)*.47
-  if(u>=1){a.orb.dispose();shots.splice(i,1);a.hit()}
+  let end=a.back?root.position:a.o?.life>0?a.o.base.position:a.end
+  V.LerpToRef(a.origin,end,u,a.orb.position)
+  a.orb.position.y=a.origin.y*(1-u)+(a.back?root.position.y+1.3:1.54)*u+sin(pi*u)*(a.kind===7?.54:.16)
+  if(a.kind===7){
+   a.orb.rotation.y=Math.atan2(a.origin.x-end.x,a.origin.z-end.z)
+   a.orb.rotation.x=.24*cos(pi*u)
+  }else a.orb.rotation.y=a.time*21
+  if(a.back)for(let b of mobs)if(b.life>0&&!a.touched.has(b)&&dist(b.base.position,a.orb.position)<1.55){
+   a.touched.add(b);damage(b,Math.max(1,Math.round((12+levels[18]*2+a.ids.reduce((v,k)=>v+levels[k]*3,0))*rate[9]*.78)))
+   sparks(b.base.position,'ffce79',1,3)
+  }
+  if(u>=1){
+   if(!a.back)a.hit()
+   if(a.kind===9&&!a.back){a.back=true;a.time=0;a.origin=a.orb.position.clone();a.touched=new Set();a.duration=Math.min(.36,a.duration);continue}
+   a.orb.dispose();shots.splice(i,1)
+  }
  }
 }
 function combat(dt,air){
@@ -918,11 +1140,12 @@ function combat(dt,air){
   }else if(running&&dy>.3)yaw+=dx*dt*.82
  }
  $('attack').style.background=delay>0?'conic-gradient(#953524de '+Math.floor(Math.max(0,1-delay/cool[mode])*100)+'%,#142c4099 0)':''
+ if(windup?.enemy)root.rotation.y=Math.atan2(p.x-windup.enemy.position.x,p.z-windup.enemy.position.z)
  if(active&&delay<=0){queued=false;strike(best<=reach[mode]?locked:null)}
  if(poison>0){poison-=dt;hp-=dt*3}
  else if(rest>6)hp=Math.min(maxhp,hp+dt*3)
  if(hp<=0){
-  engaged=false;p.set(0,0,-20);hp=maxhp;poison=0;inv=3;j=-1;yaw=0;bursts.length=0;release()
+  windup=null;swing=0;engaged=false;p.set(0,0,-20);hp=maxhp;poison=0;inv=3;j=-1;yaw=0;bursts.length=0;release()
   for(let shot of shots)shot.orb.dispose();shots.length=0;for(let o of mobs){o.base.position.set(o.x,0,o.z);thaw(o);o.wind=0;o.cd=2}
   note('草原に戻った　獲得した能力はそのまま')
  }
@@ -942,21 +1165,21 @@ function combat(dt,air){
   if(f.type===2){V.LerpToRef(f.from,p,u,f.m.position);f.m.position.y+=1.1*u+sin(pi*u)*1.8;f.m.position.x+=sin(f.angle)*sin(pi*u)}
  }
 }
-equip()
+equip();modeUI()
 s.executeWhenReady(()=>msg.remove())
 e.runRenderLoop(()=>{
- let dt=Math.min(.05,e.getDeltaTime()/1000);if(showing){exhibit(dt);return}if(menu.open||closeup){if(menu.open){if(menuRedraw){s.render();menuRedraw=false}return}if(closeup){cam.alpha=-pi/2-yaw;cam.beta=pi/2-tilt;cam.radius=port?7:4.9;cam.fov=.8;cam.target.set(root.position.x,root.position.y+1.7,root.position.z);s.render();ctx.clearRect(0,0,surface.width,surface.height)}return}if(hitStop>0&&swing<.24){hitStop-=dt;return}punch=Math.max(0,punch-dt*.9);t+=dt;phase+=dt*10
+ let dt=Math.min(.05,e.getDeltaTime()/1000);if(showing){exhibit(dt);return}if(armory.open)return;if(menu.open||closeup){if(menu.open){if(menuRedraw){s.render();menuRedraw=false}return}if(closeup){cam.alpha=-pi/2-yaw;cam.beta=pi/2-tilt;cam.radius=port?7:4.9;cam.fov=.8;cam.target.set(root.position.x,root.position.y+1.7,root.position.z);s.render();ctx.clearRect(0,0,surface.width,surface.height)}return}if(hitStop>0&&!windup){hitStop-=dt;return}punch=Math.max(0,punch-dt*.9);t+=dt;phase+=dt*10
  if(j>=0)j+=dt/.78;if(j>1)j=-1
  let air=j<0?0:4*j*(1-j),stride=running?Math.sin(phase):0
   step(dt,air);root.position.y=2.1*air+.093*stride*stride;shadow.scaling.x=.91-air*.33
  body.position.y=.89+.023*Math.sin(t*3);body.rotation.x=running?-.195:0;body.rotation.y=stride*.125
  head.rotation.z=.063*Math.sin(t*1.7);head.rotation.x=running?.145:.028*Math.cos(t*3)
- tail.rotation.x=.2*Math.sin(4*t)+air*.32;tail.rotation.y=.26*Math.cos(t*2.7)
+ tail.rotation.x=.2*Math.sin(4*t)+air*.32;tail.rotation.y=.26*Math.cos(t*2.7)-(mode===2?.57:0)
  for(let k=0;k<2;k++){let i=k*2-1;legs[k].rotation.x=i*(stride*.88+.51*air);arms[k].rotation.y=0;arms[k].rotation.x=-i*stride-.12;arms[k].rotation.z=i*(.33+.055*Math.sin(3*t)+air*1.27);}
- if(swing>0){let f=sin(pi*swing/.31);let a=arms[side],sign=side?1:-1,progress=1-swing/.31
+ if(mode)animateHands();else if(swing>0){let f=sin(pi*swing/animation);let a=arms[side],sign=side?1:-1,progress=1-swing/animation
  for(let hand of arms)hand.rotation.y=0
  a.rotation.x=2.28*f;a.rotation.y=sign*(progress-.38)*3*f;a.rotation.z=sign*(.33+.77*f)
- body.rotation.y+=mode===1?progress*pi*2:sign*(progress-.4)*3.6*f;body.rotation.x-=f*.26}
+ body.rotation.y+=sign*(progress-.4)*3.6*f;body.rotation.x-=f*.26}
  let blink=Math.abs(t%3.5-3.32)<.067;if(blink!==closed){closed=blink;face()}
  s.render();paintFX()
 })
