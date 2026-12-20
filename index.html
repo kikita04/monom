@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.5</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.6</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -74,6 +74,14 @@ nav{display:flex;flex-direction:column;gap:4px}nav button{font-size:12px}
 #aim.ready{border-color:#ffdc55}#aim.ready:after{background:#ffdc55}
 body:has(dialog[open]) #aim,body.gallery #aim{display:none}
 #attack{padding:0;font-size:14px}
+#hint{max-width:95vw;text-align:center;white-space:normal;width:max-content}#paths{display:flex;gap:5px;margin:5px 0}
+#paths button{flex:1;padding:4px 0;border-radius:10px;background:#4b707a;border-color:#70919b}
+#paths svg{display:block;width:23px;margin:auto;fill:#0a1c27}
+#paths .seen svg{fill:#83f6da}#paths .picked{box-shadow:inset 0 0 0 2px #ffc563;color:#ffe5ac}
+#progress{color:#ffda90}#detail{font-size:11px;color:#c5e5e4}
+#rack{align-content:start}#rack button{min-height:43px}#about{min-height:18px}
+@media(orientation:portrait){#arsenal{gap:6px}}
+@media(max-height:410px){#armory{padding:6px 16px}.wtop{margin:0}.wtop button{padding:6px 12px}#stats div{margin:2px 0}#paths svg{width:18px}#assign{padding:7px}}
 </style>
 <canvas id="v"></canvas><div id="aim" hidden></div><canvas id="impact" style="pointer-events:none"></canvas>
 <header><small>MONOM　/　01</small><b>風わたる草原</b><div id="hud"></div><br><span id="count"><i>◆</i>　光のかけら　0 / 6</span></header>
@@ -83,7 +91,7 @@ body:has(dialog[open]) #aim,body.gallery #aim{display:none}
  <div class="wtop"><b>武器を選ぶ</b><button id="cancelArm">閉じる</button></div>
  <div id="arsenal"><div id="rack"></div><div id="panel">
  <strong id="weaponName"></strong><div id="metres"></div><div id="stats"></div>
- <div id="about"></div><button id="assign">装備</button></div></div></dialog>
+ <div id="about"></div><div id="progress"></div><div id="paths"></div><div id="detail"></div><button id="assign">装備</button></div></div></dialog>
 <dialog id="menu"><div id="bar"><button id="gallery">魔物図鑑</button><button id="back">草原に戻る</button></div><p id="desc"></p><div id="params"></div><h2>属性装備　/　2枠</h2><div id="details"></div><div id="choices"></div><label>効果音 <input id="vol" type="range" min="0" max="100"></label><details><summary id="records"></summary><div id="list"></div></details></dialog>
 <div id="ex"><button id="exit">戻る</button><div id="caption"><b id="species"></b><div id="drops"></div></div><button id="previous">‹</button><button id="next">›</button></div>
 <div id="stick"><span></span></div><button id="jump"><svg width="28" height="26" viewBox="0 0 28 26"><path d="M5 13L14 4L23 13M14 5V21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>ジャンプ</button>
@@ -434,22 +442,58 @@ function rebuild(){
   if(mode===7)for(let j of [-1,1]){let line=put(B.MeshBuilder.CreateCylinder('',{height:1,diameter:.023,tessellation:5},s),g.string,0,0,0,snow);line.sign=j}
  }
 }
+const growthKey='monom.weapon.086'
+let paths=weapons.map(()=>({lv:1,route:0,seen:0}))
+try{
+ let data=JSON.parse(localStorage.getItem(growthKey))
+ if(data?.length===10)data.forEach((v,k)=>{
+  if(Number.isSafeInteger(v?.lv)&&v.lv>0&&[0,1,2,3].includes(v.route))paths[k]={lv:v.lv,route:v.lv>=5?v.route:0,seen:v.seen&7}
+ })
+}catch{}
+function keepPaths(){try{localStorage.setItem(growthKey,JSON.stringify(paths))}catch{}}
+const marks=['M19 1 5 14h6L6 23l14-14h-7Z','M4 3 12 7 20 3 22 14 12 23 2 14Z','M12 1Q10 6 5 12A8 8 0 1 0 19 12Z']
+const routeInfo=(k,r)=>[null,k===7?['五月雨','矢を5連射。1本の威力は42％。']:['疾風','攻撃間隔が30％短縮。'],['剛力','一撃の威力が65％上昇。攻撃間隔は15％増加。'],['吸血','直接与えたダメージの18％分、HPを回復。']][r]
+let draft=0,discoveryUntil=-1
+function interval(k,r=paths[k].route){return cool[k]*(r===1&&k!==7?.70:r===2?1.15:1)}
+function growth(k){return 1+.12*(paths[k].lv-1)}
+function labelGear(){let a=paths[mode];$('style').textContent=weapons[mode][0]+' Lv.'+a.lv+(a.route?' ✦':a.lv>=5?' ◆':'')+' ▾'}
+function levelGear(k){
+ let a=paths[k];a.lv++;keepPaths();labelGear()
+ if(a.lv===5){[660,880,1320].forEach((f,i)=>voice('sine',f,f,.42,.1,.18+i*.09))}
+ return weapons[k][0]+' Lv.'+a.lv+(a.lv===5?'　覚醒解放！':'')
+}
+function renderPaths(k){
+ const a=paths[k],open=a.lv>=5
+ $('metres').textContent=reach[k].toFixed(1)+' m　／　'+interval(k,draft).toFixed(2)+' 秒ごと'
+ $('progress').textContent='武器威力 ＋'+Math.round((growth(k)-1)*100)+'%　'+(open?'覚醒を選択':'あと'+(5-a.lv)+'体で覚醒')
+ $('paths').replaceChildren()
+ marks.forEach((mark,i)=>{
+  let r=i+1,seen=a.seen&(1<<i),btn=document.createElement('button')
+  btn.disabled=!open;btn.className=(seen?'seen ':'')+(draft===r?'picked':'')
+  btn.innerHTML='<svg viewBox="0 0 24 24"><path d="'+mark+'"/></svg>'+(seen?routeInfo(k,r)[0]:'？？？')
+  btn.onclick=()=>{draft=draft===r?0:r;renderPaths(k)}
+  $('paths').append(btn)
+ })
+ $('detail').textContent=!open?'敵を倒すと同じ武器を吸収して Lv.＋1':!draft?'覚醒は何度でも変更できます。':a.seen&(1<<(draft-1))?routeInfo(k,draft)[1]:'装備して一度攻撃すると名前と効果が判明！'
+ $('assign').textContent=draft?'覚醒して装備':'装備して戻る'
+}
 function modeUI(){
  mode=chosen[slot];let w=weapons[mode]
- $('style').textContent=w[0]+'  ▾';$('swap').textContent='⇄ '+weapons[chosen[1-slot]][0];$('attack').textContent=w[5]
- $('desc').textContent=w[0]+'　'+reach[mode].toFixed(1)+' m　間隔 '+cool[mode].toFixed(2)+' 秒'
+ labelGear();$('swap').textContent='⇄ '+weapons[chosen[1-slot]][0];$('attack').textContent=w[5]
+ $('desc').textContent=w[0]+'　'+reach[mode].toFixed(1)+' m　間隔 '+interval(mode).toFixed(2)+' 秒'
  try{localStorage.setItem('monom.equip.08',JSON.stringify([...chosen,slot]))}catch{}
  resetArms();rebuild();animateHands(0);comboStep=0
 }
 function selectWeapon(k){
  preview=k
  let w=weapons[k]
- $('weaponName').textContent=w[0]
+ $('weaponName').textContent=w[0]+'　Lv.'+paths[k].lv
  $('about').textContent=w[6]
  $('metres').textContent=reach[k].toFixed(1)+' m　／　'+cool[k].toFixed(2)+' 秒ごと'
  $('stats').innerHTML=['威力','距離','範囲','速度'].map((n,i)=>'<div>'+n+'<span><i style="width:'+w[i+1]+'%"></i></span><strong>'+w[i+1]+'</strong></div>').join('')
  Array.from($('rack').children).forEach((btn,i)=>btn.classList.toggle('on',i===k))
- $('assign').textContent='装備して戻る'
+ draft=paths[k].route;renderPaths(k)
+ Array.from($('rack').children).forEach((btn,i)=>btn.textContent=weapons[i][0]+' Lv.'+paths[i].lv+(paths[i].route?' ✦':paths[i].lv>=5?' ◆':''))
 }
 weapons.forEach((w,i)=>{let button=document.createElement('button');button.textContent=w[0];button.onclick=()=>selectWeapon(i);$('rack').append(button)})
 $('style').onclick=()=>{release();selectWeapon(mode);armory.showModal()}
@@ -462,7 +506,7 @@ function changeWeapon(k){
  else chosen[slot]=k
  modeUI();note(mode===7?'長押し → なぞって狙う → 離して射る':$('desc').textContent,mode===7?3:1.4)
 }
-$('assign').onclick=()=>{changeWeapon(preview);armory.close()}
+$('assign').onclick=()=>{paths[preview].route=draft;keepPaths();changeWeapon(preview);armory.close()}
 $('swap').onclick=()=>changeWeapon(chosen[1-slot])
 const halfScythe=50*pi/180
 let sweep=null
@@ -944,18 +988,19 @@ function fx(pos,h,type,r=1){
  effects.push({m,type,r,age:0,from:m.position.clone(),angle:rand()*pi*2})
 }
 function sparks(p,h,type,n){for(let i=0;i<n;i++)fx(p,h,type)}
-function damage(o,d){
+function damage(o,d,weapon=mode){
  if(o.life<=0)return
  o.life-=d;o.flash=.13
  if(o.life>0)return
  thaw(o);o.base.setEnabled(false);o.wait=15
  let k=o.k;levels[k]++
- if(o.dot>0)for(let other of mobs)if(other.life>0&&dist(o.base.position,other.base.position)<5){other.dot=2;other.venom=o.venom;other.tick=.5}
+ if(o.dot>0)for(let other of mobs)if(other.life>0&&dist(o.base.position,other.base.position)<5){other.dot=2;other.dotBy=o.dotBy;other.venom=o.venom;other.tick=.5}
  if(o.bomb>0)explode(o)
  if(k===0)maxhp+=10
  else if(k<=16&&!slots.includes(k)&&slots.length<2)slots.push(k)
  hp=Math.min(maxhp,hp+18);equip()
- note('吸収　'+skills[k]+' Lv.'+levels[k]+(fusions[combo()]?'　／　'+fusions[combo()]:''),2.4)
+ let up=levelGear(weapon)
+ if(t>=discoveryUntil)note(up+'　／　'+skills[k]+' Lv.'+levels[k],2.4)
  sparks(o.base.position,colors[k],2,10);absorb()
 }
 // Attack anchors live in world space. Project only visible strokes onto the transparent effects layer.
@@ -1170,7 +1215,7 @@ function explode(o){
  for(let b of mobs)if(b.life>0&&dist(q,b.base.position)<5){
   let fuse=b.bomb>0
   if(fuse)b.bomb=0
-  damage(b,d)
+  damage(b,d,o.bombBy)
   if(fuse)explode(b)
  }
 }
@@ -1178,7 +1223,13 @@ function strike(o,held=0){
  let style=mode,p=root.position,q=o?.base.position,ids=slots.slice(),pair=combo(),has=k=>ids.includes(k)
  let radius=has(2)?9:has(6)||has(13)||has(14)?6:has(1)||has(5)||has(7)?5:has(15)?4:0
  const broad=span[style],ranged=style>=7
- delay=style===7?Math.max(.18,cool[7]-held):cool[style];animation=style===7?.24:Math.min(.76,delay*.94);swing=animation;side=1-side
+ const path=paths[style],route=path.route,volley=style===7&&route===1
+ const boost=growth(style)*(route===2?1.65:volley?.42:1)
+ if(route&&!(path.seen&(1<<(route-1)))){
+  path.seen|=1<<(route-1);keepPaths();let info=routeInfo(style,route)
+  note('✦ '+info[0]+'　'+info[1],3.4);discoveryUntil=t+2;sparks(p,'ffd877',1,12)
+ }
+ delay=style===7?Math.max(volley?.4:.18,interval(style)-held):interval(style);animation=style===7?.24:Math.min(.76,delay*.94);swing=animation;side=1-side
  comboStep=style===1&&t-lastCut<.95?comboStep%3+1:1;lastCut=t
  const finisher=style===1&&comboStep===3
  root.rotation.y=yaw+pi
@@ -1199,6 +1250,7 @@ function strike(o,held=0){
   }
   if(ranged){
    let {origin,end}=sight(style,attackYaw,tilt)
+   for(let arrowIndex=0;arrowIndex<(volley?5:1);arrowIndex++){
    let orb=bone(null)
    if(style===7){
     curl(orb,wood,[[0,0,.61,.048],[0,0,-.55,.048]])
@@ -1210,7 +1262,9 @@ function strike(o,held=0){
    }else{let disk=forge(9);disk.parent=orb;disk.rotation.x=pi/2}
 
    orb.position.copyFrom(origin)
-   shots.push({kind:style,orb,origin,end,time:0,duration:Math.max(.12,dist(p,end)/[42,29,32][style-7]),hit,back:false,touched:new Set(),ids})
+   orb.setEnabled(arrowIndex===0)
+   shots.push({kind:style,orb,origin,end,boost,route,time:-.082*arrowIndex,duration:Math.max(.12,dist(p,end)/[42,29,32][style-7]),hit,back:false,touched:new Set(),ids})
+   }
   }else hit()
  }}
  if(style===7){let loose=windup;windup=null;loose.release()}
@@ -1250,23 +1304,24 @@ function strike(o,held=0){
    let smash=b.ice>0,crack=b.crystal>0
    if(smash)thaw(b)
    else if(has(4)&&!has(1))freeze(b,has(3)?2.8:1.25)
-   if(has(3)){b.dot=3.1;b.tick=.65;b.venom=(has(4)?9:4)+levels[3]}
+   if(has(3)){b.dotBy=style;b.dot=3.1;b.tick=.65;b.venom=(has(4)?9:4)+levels[3]}
    if(has(2))b.stun=has(3)?1.4:.28
-   if(has(1)){b.burn=1.6;b.flame=4}
+   if(has(1)){b.burnBy=style;b.burn=1.6;b.flame=4}
    if(has(5)){b.wet=4;push(b,origin,.44)}
    if(has(6))push(b,origin,1.33)
    if(has(7)||has(8)||has(13)){b.stun=Math.max(b.stun,has(8)?1.15:.53);b.wind=0}
-   if(has(11))b.bleed=2
+   if(has(11)){b.bleedBy=style;b.bleed=2}
    if(has(12))b.crystal=crack?0:3
    if(has(14))push(b,b===o?origin:center,b===o?1:-Math.min(d,2.8))
-   if(has(15)){b.mist=2.5;b.echo=.26;b.echoPower=Math.ceil(power*.28*rate[style])}
-   if(has(16)&&!(b.bomb>0)){b.bomb=.86;b.bombPower=Math.ceil(power*.84*rate[style])}
-   let dmg=Math.round((power+(smash?19:0)+(has(4)&&has(1)?14:0)+(has(1)?6:0)+(has(2)?b.wet>0?15:4:0)+(crack?22:0))*rate[style]*(direct?1:.57)*(finisher?1.42:1))
+   if(has(15)){b.mist=2.5;b.echoBy=style;b.echo=.26;b.echoPower=Math.ceil(power*.28*rate[style])}
+   if(has(16)&&!(b.bomb>0)){b.bombBy=style;b.bomb=.86;b.bombPower=Math.ceil(power*.84*rate[style])}
+   let dmg=Math.round((power+(smash?19:0)+(has(4)&&has(1)?14:0)+(has(1)?6:0)+(has(2)?b.wet>0?15:4:0)+(crack?22:0))*rate[style]*boost*(direct?1:.57)*(finisher?1.42:1))
    if(has(8)||has(9))hp=Math.min(maxhp,hp+Math.ceil(Math.min(b.life,dmg)*(has(9)?.27:.1)))
    if(crack){glass(true);sparks(pos,colors[12],1,8)}
    if(b!==o&&ids.length)sparks(pos,colors[ids[0]],1,3)
    if(style===5)push(b,origin,1.48)
-   damage(b,dmg)
+   if(route===3&&direct)hp=Math.min(maxhp,hp+Math.ceil(Math.min(b.life,dmg)*.18))
+   damage(b,dmg,style)
   }
  }
 }
@@ -1278,11 +1333,11 @@ function statuses(o,dt){
   o.symbol.setEnabled(true);o.symbol.rotation.y=t*6;o.symbol.material=dye(o.bomb>0?'ff7426':'cf76f5')
  }else o.symbol?.setEnabled(false)
  if(o.life<=0)return
- if(o.echo>0&&(o.echo-=dt)<=0){sparks(q,colors[15],1,3);damage(o,o.echoPower)}
+ if(o.echo>0&&(o.echo-=dt)<=0){sparks(q,colors[15],1,3);damage(o,o.echoPower,o.echoBy)}
  for(let key of ['burn','bleed']){
   if(o[key]>0){
    let prev=Math.ceil(o[key]*2);o[key]-=dt
-   if(Math.ceil(o[key]*2)<prev){damage(o,key==='burn'?3:4);sparks(q,colors[key==='burn'?1:11],1,2)}
+   if(Math.ceil(o[key]*2)<prev){damage(o,key==='burn'?3:4,o[key+'By']);sparks(q,colors[key==='burn'?1:11],1,2)}
   }
  }
  for(let key of ['wet','mist','crystal'])if(o[key]>0)o[key]-=dt
@@ -1308,6 +1363,8 @@ function fly(dt){
  }
  for(let i=shots.length-1;i>=0;i--){
   let a=shots[i],u=Math.min(1,(a.time+=dt)/a.duration),from=a.orb.position.clone()
+  if(u<0)continue
+  if(!a.orb.isEnabled()){a.orb.setEnabled(true);voice('noise',3900,920,.105,.12)}
   let end=a.back?root.position.add(new V(0,1.3,0)):a.end
   V.LerpToRef(a.origin,end,u,a.orb.position)
   if(a.kind===7){
@@ -1322,7 +1379,9 @@ function fly(dt){
    let at=Math.max(0,Math.min(1,(x*delta.x+z*delta.z)/len)),h=from.y+delta.y*at
    if(h<.04||h>(breed[b.k]===0?2.15:3.15)||hypot(x-at*delta.x,z-at*delta.z)>(a.back?1.55:1.06))continue
    if(a.back){
-    a.touched.add(b);damage(b,Math.max(1,Math.round((12+levels[18]*2+a.ids.reduce((v,k)=>v+levels[k]*3,0))*rate[9]*.78)))
+    a.touched.add(b);let backDmg=Math.max(1,Math.round((12+levels[18]*2+a.ids.reduce((v,k)=>v+levels[k]*3,0))*rate[9]*.78*a.boost))
+    if(a.route===3)hp=Math.min(maxhp,hp+Math.ceil(Math.min(b.life,backDmg)*.18))
+    damage(b,backDmg,9)
     sparks(pos,'ffce79',1,3)
    }else if(at<nearest){contact=b;nearest=at}
   }
@@ -1353,7 +1412,7 @@ function combat(dt,air){
    q.x=p.x-1.88*sin(angle);q.z=p.z-1.88*cos(angle);d=1.88
   }
 
-  if(o.dot>0){o.dot-=dt;if((o.tick-=dt)<=0){o.tick=.75;damage(o,o.venom);burst(q,'tick');if(o.life<=0)continue}}
+  if(o.dot>0){o.dot-=dt;if((o.tick-=dt)<=0){o.tick=.75;damage(o,o.venom,o.dotBy);burst(q,'tick');if(o.life<=0)continue}}
   o.stun-=dt;o.flash-=dt;o.cd-=dt
   if(d<16&&!o.ice)o.base.rotation.y=angle+pi
   if(o.ice>0){o.ice-=dt;if(o.ice<=0)thaw(o);else continue}
@@ -1379,7 +1438,7 @@ function combat(dt,air){
  $('aim').hidden=closeup||mode<7
  $('aim').classList.toggle('ready',!!locked)
  attack.textContent=mode===7?(pull?'離して射る':'長押し'):weapons[mode][5]
- attack.style.background=pull?'conic-gradient(#167d77 '+Math.min(100,drawTime/.52*100)+'%,#193a4bcc 0)':delay>0?'conic-gradient(#953524de '+Math.floor(Math.max(0,1-delay/cool[mode])*100)+'%,#142c4099 0)':''
+ attack.style.background=pull?'conic-gradient(#167d77 '+Math.min(100,drawTime/.52*100)+'%,#193a4bcc 0)':delay>0?'conic-gradient(#953524de '+Math.floor(Math.max(0,1-delay/interval(mode))*100)+'%,#142c4099 0)':''
  if(active&&delay<=0){queued=false;strike(locked)}
  if(poison>0){poison-=dt;hp-=dt*3}
  else if(rest>6)hp=Math.min(maxhp,hp+dt*3)
