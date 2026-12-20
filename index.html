@@ -1,11 +1,11 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 01</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 02</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}body{height:100dvh;margin:0;background:radial-gradient(ellipse at 50% 43%,#fffdf6,#e8e7df 60%,#c5ccc8);font:600 13px system-ui;color:#24272c}canvas{width:100%;height:100%;position:absolute;outline:0}header,aside,nav,footer{position:absolute;left:max(5vw,env(safe-area-inset-left));top:max(6vh,env(safe-area-inset-top));pointer-events:none}b{font:900 25px Arial;letter-spacing:3px}small{display:block;letter-spacing:2px;font:600 10px monospace;margin:7px 0;color:#666d70}nav,footer{top:auto;bottom:max(6vh,env(safe-area-inset-bottom))}aside,footer{left:auto;right:max(5vw,env(safe-area-inset-right));text-align:right}button{pointer-events:auto;border:1px solid #20232b22;border-radius:25px;padding:12px 19px;background:#ffffffaa;color:inherit;font:inherit;margin:3px}button.on{background:#23262c;color:white}nav button{display:block;width:108px}#msg{position:absolute;top:50%;width:100%;text-align:center}
 @media(orientation:portrait){nav,footer{left:0;right:0;text-align:center}nav{bottom:calc(70px + env(safe-area-inset-bottom))}footer{bottom:calc(14px + env(safe-area-inset-bottom))}nav button{display:inline;width:auto}button{padding:11px 15px}aside{top:10vh}}
-</style>
+section{position:absolute;left:50%;transform:translateX(-50%);bottom:2vh;white-space:nowrap}section button{padding:9px 14px;font-size:12px}@media(orientation:portrait){section{bottom:calc(126px + env(safe-area-inset-bottom))}}@media(orientation:landscape) and (max-height:480px){section{left:max(5vw,env(safe-area-inset-left));transform:none;bottom:auto;top:26vh}section button{padding:10px 13px;margin:1px}}@media(orientation:landscape) and (max-height:360px){nav button{padding:7px 10px}}</style>
 <canvas id="v"></canvas><div id="msg">モノムを呼んでいます…</div>
-<header><b>MONOM</b><small>MODEL STUDY / 01</small></header><aside>ドラッグで回転<small>ピンチで拡大</small><button id="reset">正面に戻す</button></aside>
-<nav><button class="on">無属性</button><button>炎</button><button>雷</button></nav>
+<header><b>MONOM</b><small>FACE STUDY / 02</small></header><aside>ドラッグで回転<small>ピンチで拡大</small><button id="reset">正面に戻す</button></aside>
+<section><button class="on">A</button><button>B</button><button>C</button></section><nav><button class="on">無属性</button><button>炎</button><button>雷</button></nav>
 <footer><button id="run">走る</button><button id="jump">ジャンプ</button></footer>
 <script src="https://cdn.babylonjs.com/babylon.js" onerror="msg.textContent='通信を確認して再読み込みしてください'"></script>
 <script>
@@ -37,14 +37,6 @@ for(let i of [-1,1]){
  curl(head,fur,[[i*.49,.25,0,.22],[i*.84,.53,.04,.16],[i*.88,.7,.07,.01]])
  curl(head,tip,[[i*.48,.41,0,.19],[i*.65,.58,0,.168],[i*.72,.75,.01,.133],[i*.7,.89,.02,.087],[i*.62,1,.02,.045],[i*.52,1.055,.02,.003]])
  for(let j=0;j<2;j++)ball(head,wool,i*(.69+j*.028),.655+j*.15,.012,.149-j*.029,.014,.153-j*.029,-i*(.32-j*.5))
- let eye=bone(head,i*.335,.006,-.619);eyes.push(eye);eye.rotation.y=-i*.4;eye.rotation.z=i*.16
- ball(eye,ink,0,.015,0,.217,.285,.082)
- ball(eye,white,0,0,-.015,.207,.264,.087)
- ball(eye,iris,-i*.037,.041,-.078,.118,.192,.071)
- ball(eye,white,-i*.037-.043,.132,-.14,.045)
- ball(eye,white,-i*.037+.045,-.033,-.145,.018)
- ball(head,ink,i*.295,.342,-.553,.1,.032,.026,-i*.26)
- for(let j=0;j<2;j++)ball(head,snow,i*(.49+j*.08),-.242+j*.042,-.513+j*.058,.065,.014,.024,-i*.49)
  let a=bone(body,i*.39,.293,0);arms.push(a);a.rotation.z=i*.33
  ball(a,fur,0,-.245,0,.16,.33,.16)
  ball(a,ink,0,-.463,0,.204,.127,.199)
@@ -61,10 +53,61 @@ for(let i of [-1,1]){
  for(let j=-1;j<=1;j++)ball(l,wool,j*.114,-.56,-.318+.03*j*j,.068,.071,.065)
 }
 for(let j=-1;j<=1;j++)curl(head,j?fur:tuft,[[.19*j,.47,-.18,.21],[.235*j+.085,.685,-.19,.124],[.305*j-.1,.86-.08*Math.abs(j),-.165,.003]])
-ball(head,ink,0,-.117,-.686,.061,.034,.029)
-ball(head,ink,0,-.269,-.642,.203,.112,.044)
-ball(head,lip,0,-.316,-.679,.097,.046,.014)
-for(let i of [-1,1])curl(head,white,[[i*.139,-.207,-.698,.04],[i*.12,-.29,-.704,.001]])
+const skin=new B.Mesh("expression",s),geo=new B.VertexData()
+skin.parent=head
+geo.positions=[];geo.uvs=[];geo.indices=[]
+for(let y=0;y<=36;y++)for(let x=0;x<=54;x++){
+ const u=x/54,v=y/36,X=1.5*u-.75,Y=.5-v,n=y*55+x
+ geo.positions.push(X,Y,-.697*Math.sqrt(Math.max(.001,1-(X/.86)**2-(Y/.69)**2)))
+ geo.uvs.push(u,1-v)
+ if(x*y)geo.indices.push(n-56,n-55,n,n-56,n,n-1)
+}
+geo.applyToMesh(skin)
+let paint=new B.DynamicTexture('face',{width:1024,height:680},s,false),mask=new B.StandardMaterial('mask',s)
+paint.hasAlpha=true;mask.diffuseTexture=paint;mask.useAlphaFromDiffuseTexture=true;mask.disableLighting=true;mask.emissiveColor=B.Color3.White();mask.backFaceCulling=false;skin.material=mask
+let styleID=0,element=0,closed=false
+function face(){
+ const g=paint.getContext(),A=styleID===0,C=styleID===2
+ g.setTransform(1024/1500,0,0,680/1000,512,340);g.clearRect(-750,-500,1500,1000)
+ const black='#0c0b14',light='#fffdf5'
+ function path(d,color){g.fillStyle=color;g.fill(new Path2D(d))}
+ function oval(x,y,w,h,color,r=0){g.fillStyle=color;g.beginPath();g.ellipse(x,y,w,h,r,0,2*pi);g.fill()}
+ for(let side of [-1,1]){
+  g.save();g.scale(side,1)
+  oval(263,-288,57,22,'#100f18',C?-.42:-.18)
+  for(let q=0;q<3;q++)oval(483+q*54,193-q*29,39-q*4,10,light,.69-q*.24)
+  g.translate(318,-13)
+  if(closed)path('M-181 55 Q-14 -97 171 28 Q-10 -32 -181 93Z',light)
+  else{
+   let edge=new Path2D(A?'M-193 32 C-201 -125 -67 -264 61 -220 C171 -182 212 -39 174 77 Q141 170 -3 169 Q-184 168 -193 32Z':C?'M-201 -54 Q-45 -38 196 -189 C178 93 60 154 -80 121 Q-191 95 -201 -54Z':'M-181 6 C-181 -271 183 -271 183 6 C183 240 -181 240 -181 6Z')
+   g.lineWidth=26;g.strokeStyle=black;g.stroke(edge);g.save();g.clip(edge)
+   let base=g.createLinearGradient(0,-220,0,120);base.addColorStop(0,'#a9a7b5');base.addColorStop(.65,light)
+   g.fillStyle=base;g.fillRect(-240,-260,480,520)
+   let x=A?side*48-18:-24
+   let hue=g.createLinearGradient(0,-100,0,155);hue.addColorStop(0,black);hue.addColorStop(.48,['#201e29','#b72104','#855004'][element]);hue.addColorStop(1,['#888391','#ff7923','#ffe437'][element])
+   oval(x,-67,C?81:A?113:158,212,hue,.08)
+   oval(x,-94,C?51:A?77:113,175,black)
+   oval(x-40*side,C?0:-102,C?19:35,C?22:44,'white',.32*side)
+   if(!C)oval(x+52*side,60,14,14,light)
+   g.restore()
+  }
+  g.restore()
+ }
+ path('M-50 104 Q0 86 50 104 Q0 167 -50 104',black)
+ oval(-13,106,18,5,'#686673')
+ if(A){g.translate(0,25);g.scale(.91,.95)
+ path('M-236 180 Q-47 251 235 148 C151 408 -127 446 -236 180Z','#090810')
+ path('M-107 304 Q-34 234 107 291 Q5 389 -107 304','#b59ca7')
+ path('M-176 203 L-93 213 L-126 268Z M91 199 L175 179 L150 251Z',light)
+ }else{
+ path(C?'M-164 214 Q20 260 207 150 Q70 310 -164 214':'M-143 180 Q-75 246 0 175 Q83 243 143 180 Q94 271 0 205 Q-105 274 -143 180',black)
+ path(C?'M82 229 L142 206 L121 269Z':'M84 223 L122 210 L104 251Z',light)
+ }
+ paint.update()
+}
+let modes=document.querySelectorAll('section button')
+modes.forEach((b,k)=>b.onclick=()=>{styleID=k;modes.forEach(x=>x.classList.toggle('on',b===x));face()})
+face()
 curl(tail,fur,[[0,0,0,.135],[.46,.02,.35,.17],[.83,.19,.47,.235],[1,.46,.46,.265],[.96,.645,.4,.22],[1.03,.8,.35,.185]])
 curl(tail,tip,[[1.03,.8,.35,.188],[1.01,.93,.34,.166],[1.1,1.05,.35,.12],[1.24,1.11,.35,.074],[1.32,1.24,.35,.001]])
 for(let j=0;j<3;j++)ball(body,j===1?wool:snow,0,.416+j*.075,-.04,.595,.139,.516,(j-1)*.135)
@@ -82,7 +125,7 @@ let running=false,t=0,phase=0,j=-1
 run.onclick=()=>{running=!running;run.classList.toggle('on',running);run.textContent=running?'止まる':'走る'}
 jump.onclick=()=>{if(j<0)j=0}
 let buttons=document.querySelectorAll('nav button')
-buttons.forEach((b,k)=>b.onclick=()=>{buttons.forEach(x=>x.classList.toggle('on',x===b));for(let m of [tip,gem,iris]){m.diffuseColor=col(k?['','ff5017','ffbf04'][k]:m.name);m.emissiveColor=m.diffuseColor.scale(k?.47:.12)}})
+buttons.forEach((b,k)=>b.onclick=()=>{element=k;face();buttons.forEach(x=>x.classList.toggle('on',x===b));for(let m of [tip,gem,iris]){m.diffuseColor=col(k?['','ff5017','ffbf04'][k]:m.name);m.emissiveColor=m.diffuseColor.scale(k?.47:.12)}})
 s.executeWhenReady(()=>msg.remove())
 e.runRenderLoop(()=>{
  let dt=Math.min(.05,e.getDeltaTime()/1000);t+=dt;phase+=dt*10
@@ -92,7 +135,8 @@ e.runRenderLoop(()=>{
  body.position.y=.89+.023*Math.sin(t*3);body.rotation.x=running?-.195:0;body.rotation.y=stride*.125
  head.rotation.z=.063*Math.sin(t*1.7);head.rotation.x=running?.145:.028*Math.cos(t*3)
  tail.rotation.x=.2*Math.sin(4*t)+air*.32;tail.rotation.y=.26*Math.cos(t*2.7)
- for(let k=0;k<2;k++){let i=k*2-1;legs[k].rotation.x=i*(stride*.88+.51*air);arms[k].rotation.x=-i*stride-.12;arms[k].rotation.z=i*(.33+.055*Math.sin(3*t)+air*1.27);eyes[k].scaling.y=Math.min(1,.065+Math.abs(t%3.5-3.32)*13)}
+ for(let k=0;k<2;k++){let i=k*2-1;legs[k].rotation.x=i*(stride*.88+.51*air);arms[k].rotation.x=-i*stride-.12;arms[k].rotation.z=i*(.33+.055*Math.sin(3*t)+air*1.27);}
+ let blink=Math.abs(t%3.5-3.32)<.067;if(blink!==closed){closed=blink;face()}
  s.render()
 })
 </script></html>
