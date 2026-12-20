@@ -1,0 +1,98 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 01</title>
+<style>
+*{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}body{height:100dvh;margin:0;background:radial-gradient(ellipse at 50% 43%,#fffdf6,#e8e7df 60%,#c5ccc8);font:600 13px system-ui;color:#24272c}canvas{width:100%;height:100%;position:absolute;outline:0}header,aside,nav,footer{position:absolute;left:max(5vw,env(safe-area-inset-left));top:max(6vh,env(safe-area-inset-top));pointer-events:none}b{font:900 25px Arial;letter-spacing:3px}small{display:block;letter-spacing:2px;font:600 10px monospace;margin:7px 0;color:#666d70}nav,footer{top:auto;bottom:max(6vh,env(safe-area-inset-bottom))}aside,footer{left:auto;right:max(5vw,env(safe-area-inset-right));text-align:right}button{pointer-events:auto;border:1px solid #20232b22;border-radius:25px;padding:12px 19px;background:#ffffffaa;color:inherit;font:inherit;margin:3px}button.on{background:#23262c;color:white}nav button{display:block;width:108px}#msg{position:absolute;top:50%;width:100%;text-align:center}
+@media(orientation:portrait){nav,footer{left:0;right:0;text-align:center}nav{bottom:calc(70px + env(safe-area-inset-bottom))}footer{bottom:calc(14px + env(safe-area-inset-bottom))}nav button{display:inline;width:auto}button{padding:11px 15px}aside{top:10vh}}
+</style>
+<canvas id="v"></canvas><div id="msg">モノムを呼んでいます…</div>
+<header><b>MONOM</b><small>MODEL STUDY / 01</small></header><aside>ドラッグで回転<small>ピンチで拡大</small><button id="reset">正面に戻す</button></aside>
+<nav><button class="on">無属性</button><button>炎</button><button>雷</button></nav>
+<footer><button id="run">走る</button><button id="jump">ジャンプ</button></footer>
+<script src="https://cdn.babylonjs.com/babylon.js" onerror="msg.textContent='通信を確認して再読み込みしてください'"></script>
+<script>
+const B=BABYLON,V=B.Vector3, c=document.querySelector('canvas'),e=new B.Engine(c,true,{alpha:true,stencil:true}),s=new B.Scene(e),pi=Math.PI
+s.clearColor=new B.Color4(0,0,0,0)
+const cam=new B.ArcRotateCamera('eye',-1.36,1.47,7,new V(0,1.58,0),s)
+cam.attachControl(c,true);cam.lowerBetaLimit=.55;cam.upperBetaLimit=1.65;cam.panningSensibility=0;cam.pinchPrecision=45;cam.wheelPrecision=30
+function home(){cam.alpha=-pi/2;cam.beta=1.47;cam.radius=innerWidth>innerHeight?5.55:8.7;cam.lowerRadiusLimit=cam.radius*.49;cam.upperRadiusLimit=cam.radius*1.6}
+function resize(){e.setHardwareScalingLevel(1/Math.min(2,devicePixelRatio));e.resize();home()}
+onresize=resize;resize();cam.alpha=-1.68;reset.onclick=home
+new B.HemisphericLight('fill',new V(0,1,0),s).intensity=.65
+new B.DirectionalLight('sun',new V(.5,-.8,.65),s).intensity=.56
+new B.DirectionalLight('edge',new V(-.5,-.3,-1),s).intensity=.85
+const col=h=>B.Color3.FromHexString('#'+h)
+function mat(h,k=.08){let m=new B.StandardMaterial(h,s);m.diffuseColor=col(h);m.specularColor=new B.Color3(k,k,k);m.emissiveColor=m.diffuseColor.scale(.12);return m}
+const fur=mat('24232c'),tuft=mat('302f38'),ink=mat('0c0b12'),snow=mat('f7f4e9'),wool=mat('d5d2c9'),tip=mat('e2e4e7',.4),gem=mat('9caabb',.8),silver=mat('656976',.45),pants=mat('393944'),iris=mat('181622'),white=mat('ffffff'),lip=mat('aba1a8')
+function put(o,p,x,y,z,m){o.parent=p;o.position.set(x,y,z);if(m)o.material=m;return o}
+function bone(p,x=0,y=0,z=0){return put(new B.TransformNode('',s),p,x,y,z)}
+function ball(p,m,x,y,z,a,b=a,d=a,r=0){let o=put(B.MeshBuilder.CreateSphere('',{segments:12,diameter:2},s),p,x,y,z,m);o.scaling.set(a,b,d);o.rotation.z=r;return o}
+function curl(p,m,pts,facets=12){let path=pts.map(a=>new V(...a.slice(0,3)));return put(B.MeshBuilder.CreateTube('',{path,tessellation:facets,radiusFunction:i=>pts[i][3],cap:3},s),p,0,0,0,m)}
+function jewel(p,x,y,z,r){let o=put(B.MeshBuilder.CreatePolyhedron('',{type:1,size:r},s),p,x,y,z,gem);o.scaling.y=1.55;return o}
+white.emissiveColor=col('909090');lip.emissiveColor=col('575155');
+const root=bone(null),body=bone(root,0,.89),head=bone(body,0,1.13),tail=bone(body,0,-.11,.23),arms=[],legs=[],eyes=[]
+ball(body,fur,0,.02,0,.46,.55,.34)
+ball(body,wool,0,.08,-.165,.39,.45,.22)
+ball(head,fur,0,0,0,.86,.69,.69)
+for(let i of [-1,1]){
+ for(let j=0;j<3;j++){let y=.18-j*.21;curl(head,j===1?tuft:fur,[[i*.54,y,0,.23],[i*.79,y-.08,0,.15],[i*(1.04-j*.035),y-.02-j*.04,.01,.002]])}
+ curl(head,fur,[[i*.49,.25,0,.22],[i*.84,.53,.04,.16],[i*.88,.7,.07,.01]])
+ curl(head,tip,[[i*.48,.41,0,.19],[i*.65,.58,0,.168],[i*.72,.75,.01,.133],[i*.7,.89,.02,.087],[i*.62,1,.02,.045],[i*.52,1.055,.02,.003]])
+ for(let j=0;j<2;j++)ball(head,wool,i*(.69+j*.028),.655+j*.15,.012,.149-j*.029,.014,.153-j*.029,-i*(.32-j*.5))
+ let eye=bone(head,i*.335,.006,-.619);eyes.push(eye);eye.rotation.y=-i*.4;eye.rotation.z=i*.16
+ ball(eye,ink,0,.015,0,.217,.285,.082)
+ ball(eye,white,0,0,-.015,.207,.264,.087)
+ ball(eye,iris,-i*.037,.041,-.078,.118,.192,.071)
+ ball(eye,white,-i*.037-.043,.132,-.14,.045)
+ ball(eye,white,-i*.037+.045,-.033,-.145,.018)
+ ball(head,ink,i*.295,.342,-.553,.1,.032,.026,-i*.26)
+ for(let j=0;j<2;j++)ball(head,snow,i*(.49+j*.08),-.242+j*.042,-.513+j*.058,.065,.014,.024,-i*.49)
+ let a=bone(body,i*.39,.293,0);arms.push(a);a.rotation.z=i*.33
+ ball(a,fur,0,-.245,0,.16,.33,.16)
+ ball(a,ink,0,-.463,0,.204,.127,.199)
+ ball(a,silver,0,-.46,0,.219,.081,.21)
+ jewel(a,0,-.459,-.209,.085)
+ for(let j=-1;j<=1;j++)jewel(a,i*.18,-.36,j*.109,.065)
+ ball(a,fur,0,-.627,0,.174,.18,.166)
+ for(let j=-1;j<=1;j++)ball(a,tuft,j*.081,-.71,-.069,.067,.085,.071)
+ let l=bone(root,i*.239,.68,0);legs.push(l)
+ ball(l,pants,0,-.146,0,.246,.291,.233)
+ ball(l,ink,0,-.38,0,.177,.176,.18)
+ ball(l,silver,0,-.362,0,.192,.045,.19)
+ ball(l,fur,0,-.519,-.083,.229,.164,.304)
+ for(let j=-1;j<=1;j++)ball(l,wool,j*.114,-.56,-.318+.03*j*j,.068,.071,.065)
+}
+for(let j=-1;j<=1;j++)curl(head,j?fur:tuft,[[.19*j,.47,-.18,.21],[.235*j+.085,.685,-.19,.124],[.305*j-.1,.86-.08*Math.abs(j),-.165,.003]])
+ball(head,ink,0,-.117,-.686,.061,.034,.029)
+ball(head,ink,0,-.269,-.642,.203,.112,.044)
+ball(head,lip,0,-.316,-.679,.097,.046,.014)
+for(let i of [-1,1])curl(head,white,[[i*.139,-.207,-.698,.04],[i*.12,-.29,-.704,.001]])
+curl(tail,fur,[[0,0,0,.135],[.46,.02,.35,.17],[.83,.19,.47,.235],[1,.46,.46,.265],[.96,.645,.4,.22],[1.03,.8,.35,.185]])
+curl(tail,tip,[[1.03,.8,.35,.188],[1.01,.93,.34,.166],[1.1,1.05,.35,.12],[1.24,1.11,.35,.074],[1.32,1.24,.35,.001]])
+for(let j=0;j<3;j++)ball(body,j===1?wool:snow,0,.416+j*.075,-.04,.595,.139,.516,(j-1)*.135)
+ball(body,snow,-.108,.391,-.517,.176,.132,.109)
+for(let i of [-1,1]){
+ let f=bone(body,-.092,.37,-.47);f.rotation.z=i*.39
+ let len=i<0?.68:.48
+ let o=put(B.MeshBuilder.CreateBox('',{width:.19,height:len,depth:.07},s),f,0,-len/2,0,snow)
+ for(let k of [-1,1])ball(f,ink,0,.123-len,-.037,.054,.009,.006,k*.78)
+ for(let k=-2;k<=2;k++)ball(f,wool,k*.037,-len,0,.016,.046,.022)
+}
+let shade=mat('252332');shade.disableLighting=true;shade.alpha=.19
+let shadow=ball(null,shade,0,-.013,0,.91,.013,.49)
+let running=false,t=0,phase=0,j=-1
+run.onclick=()=>{running=!running;run.classList.toggle('on',running);run.textContent=running?'止まる':'走る'}
+jump.onclick=()=>{if(j<0)j=0}
+let buttons=document.querySelectorAll('nav button')
+buttons.forEach((b,k)=>b.onclick=()=>{buttons.forEach(x=>x.classList.toggle('on',x===b));for(let m of [tip,gem,iris]){m.diffuseColor=col(k?['','ff5017','ffbf04'][k]:m.name);m.emissiveColor=m.diffuseColor.scale(k?.47:.12)}})
+s.executeWhenReady(()=>msg.remove())
+e.runRenderLoop(()=>{
+ let dt=Math.min(.05,e.getDeltaTime()/1000);t+=dt;phase+=dt*10
+ if(j>=0)j+=dt/.78;if(j>1)j=-1
+ let air=j<0?0:4*j*(1-j),stride=running?Math.sin(phase):0
+  cam.target.y=1.58+.65*air;root.position.y=.99*air+.093*stride*stride;shadow.scaling.x=.91-air*.33
+ body.position.y=.89+.023*Math.sin(t*3);body.rotation.x=running?-.195:0;body.rotation.y=stride*.125
+ head.rotation.z=.063*Math.sin(t*1.7);head.rotation.x=running?.145:.028*Math.cos(t*3)
+ tail.rotation.x=.2*Math.sin(4*t)+air*.32;tail.rotation.y=.26*Math.cos(t*2.7)
+ for(let k=0;k<2;k++){let i=k*2-1;legs[k].rotation.x=i*(stride*.88+.51*air);arms[k].rotation.x=-i*stride-.12;arms[k].rotation.z=i*(.33+.055*Math.sin(3*t)+air*1.27);eyes[k].scaling.y=Math.min(1,.065+Math.abs(t%3.5-3.32)*13)}
+ s.render()
+})
+</script></html>
