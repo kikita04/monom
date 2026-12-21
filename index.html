@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.7</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>MONOM • 0.8.8</title>
 <style>
 *{touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 body{margin:0;overflow:hidden;color:white;background:linear-gradient(#64bee8,#e0f5ef 60%,#9fd1c8);font:600 13px system-ui;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top));--bt:calc(19px + env(safe-area-inset-bottom))}
@@ -376,7 +376,151 @@ const span=weapons.map(w=>.46+w[3]*.084),grips=[],armory=$('armory')
 let chosen=[1,7],slot=0,preview=1,windup=null,animation=.3,comboStep=0,lastCut=-5
 try{let data=JSON.parse(localStorage.getItem('monom.equip.08'));if(data?.length===3&&data.every(n=>Number.isInteger(n)&&weapons[n])&&data[2]<2){chosen=data.slice(0,2);slot=data[2]}}catch{}
 const steel=dye('b7daf4'),brass=dye('e69730'),obsi=dye('342c4a'),wood=dye('894231'),trim=dye('ffdb78')
+const regalia=[null,...[['133851','eaffff','28edd4'],['382938','ffb83e','ffed86'],['321633','be234f','ff4977']].map(([dark,edge,light])=>{
+ const core=mat(light,.55);core.emissiveColor=col(light).scale(.72)
+ return [mat(dark,.32),mat(edge,.55),core]
+})]
+function awakened(k,r){
+ const g=bone(null),[dark,edge,light]=regalia[r],both=[-1,1]
+ const rib=(m,pts,z=0)=>curl(g,m,pts.map(([x,y,w])=>[x,y,z,w]),6)
+ // Faceted blades with a raised ridge and a contrasting cutting edge.
+ function blade(pts,m=edge,z=0,depth=.105){
+  let pos=[],idx=[]
+  pts.forEach(([x,y,w],i)=>{
+   const a=pts[Math.max(0,i-1)],b=pts[Math.min(i+1,pts.length-1)],ang=Math.atan2(b[1]-a[1],b[0]-a[0]),X=sin(ang)*w,Y=-cos(ang)*w,d=Math.min(w,depth)
+   pos.push(x-X,y-Y,z,x,y,z-d,x+X,y+Y,z,x,y,z+d)
+   if(i)for(let j=0;j<4;j++){
+    let A=(i-1)*4+j,B=(i-1)*4+(j+1)%4
+    idx.push(A,B,A+4,B,B+4,A+4)
+   }
+  })
+  let mesh=new B.Mesh('facet',s),v=new B.VertexData()
+  v.positions=pos;v.indices=idx;v.normals=[];B.VertexData.ComputeNormals(pos,idx,v.normals)
+  v.applyToMesh(mesh);mesh.parent=g;mesh.material=m
+ }
+ function stone(x,y,size,z=0,m=light){
+  let a=put(B.MeshBuilder.CreatePolyhedron('',{type:1,size},s),g,x,y,z,m);a.scaling.y=1.45;return a
+ }
+ function halo(y,w,m=edge){
+  let a=put(B.MeshBuilder.CreateTorus('',{diameter:w,thickness:.072,tessellation:r===2?8:28},s),g,0,y,0,m);a.rotation.x=pi/2;return a
+ }
+ function wing(x,y,i,L,m=edge){
+  blade([[x,y,.012],[x+i*.25*L,y+.13*L,.15*L],[x+i*.6*L,y+.27*L,.108*L],[x+i*.84*L,y+.59*L,.002]],m)
+ }
+ if(k===0){
+  ball(g,dark,0,0,0,.279,.26,.29)
+  if(r===2)ball(g,edge,0,-.14,0,.36,.24,.34)
+  for(let i=-1;i<=1;i++)blade([[.13*i,-.02,.05],[.2*i,-.25,r===2?.133:.07],[.23*i,r===1?-.83:r===2?-.49:-.64,.001]],r===2?light:edge,r===3?-.16:0)
+  if(r===3)for(let i of both)wing(.13*i,.04,i,.39)
+  stone(0,-.12,.11,-.26);return g
+ }
+ if(k===9){
+  let n=[0,3,4,2][r]
+  for(let j=0;j<n;j++){
+   let a=j*2*pi/n,X=cos(a),Y=sin(a)
+   let pts=[[0,0,.04],[.19,.52,.23],[.16,.88,.16],[r===2?-.16:-.55,1.27,.002]]
+   blade(pts.map(([x,y,w])=>[x*X-y*Y,x*Y+y*X,w]),edge)
+   rib(light,[[0,0,.04],[.17*X-.61*Y,.17*Y+.61*X,.048],[-.04*X-Y,-.04*Y+X,.01]],-.095)
+  }
+  halo(0,.54,dark);stone(0,0,.21);return g
+ }
+ const height=k===6?2.95:k===4||k===5||k===8?2.08:.33
+ rib(dark,[[0,-.35,.085],[0,height,.103]])
+ for(let y of [-.32,.27,height-.09])rib(edge,[[0,y,.134],[0,y+.087,.134]])
+ stone(0,-.377,.097)
+ if(k<=3){
+  const L=[0,2.12,1.54,3.06][k],w=[0,.29,.19,.49][k],p=.4
+  if(k===2){
+   if(r===1){
+    blade([[0,.28,.044],[-.22,.72,.16],[-.19,1.39,.124],[.35,2.12,.002]])
+    blade([[0,.38,.02],[.06,.92,.089],[.35,1.6,.001]],light)
+    wing(0,.28,-1,.73)
+   }else if(r===2){
+    blade([[0,.21,.04],[-.15,.71,.24],[0,1.48,.35],[.43,1.85,.001]])
+    blade([[0,.37,.01],[-.07,.92,.117],[.32,1.71,.001]],dark,-.086)
+    for(let i of both)wing(0,.21,i,.55)
+   }else{
+    blade([[0,.3,.05],[.02,1.14,.217],[.43,1.62,.156],[.91,1.44,.001]])
+    blade([[0,.37,.12],[-.28,.76,.072],[-.5,.65,.001]],dark)
+   }
+  }else if(r===1){
+   for(let i of both){
+    blade([[0,p,.04],[i*w*.63,p+.22*L,w*.5],[i*w*.71,p+.58*L,w*.34],[0,p+L,.001]])
+    wing(0,.26,i,w+ .5);wing(0,.23,i,w+.25,light)
+   }
+   blade([[0,.4,.01],[0,.4+.34*L,.082],[0,.4+.82*L,.001]],light)
+  }else if(r===2){
+   blade([[0,.26,.1],[0,.4+L*.17,w*1.22],[0,.4+L*.78,w*1.38],[0,.4+L,.001]],edge,0,.195)
+   for(let i of both){
+    blade([[0,.38,.01],[0,.45,w*.8],[0,.4+.81*L,w*.58],[0,.4+.97*L,.001]],dark,i*.13)
+    rib(light,[[0,.43,.05],[0,.4+L*.7,.023]],i*.234)
+    blade([[i*.12,.4,.09],[i*(w+.3),.41,.145],[i*(w+.27),.79,.001]])
+   }
+  }else{
+   blade([[0,.32,.08],[-w*.46,.4+.28*L,w*1.11],[0,.4+.68*L,w*.84],[w*1.59,.4+L,.001]])
+   for(let j=0;j<3;j++)blade([[0,.48+j*.18*L,.04],[-w,.55+j*.18*L,.12],[-w*1.66,.42+j*.18*L,.002]],dark)
+   for(let i of both)wing(0,.32,i,w+.45,dark)
+  }
+  if(k===3)for(let i of both){
+   blade([[i*.29,.49,.06],[i*.61,1.16,.15],[i*.78,1.96,.002]],r===3?edge:dark)
+   stone(i*.54,.57,.095,-.09)
+  }
+  stone(0,.43,.19)
+ }else if(k===4){
+  for(let i of r===2?both:[1]){
+   blade([[-.28*i,2.03,.025],[.39*i,2.09,.29],[1.26*i,1.85,.235],[1.9*i,1.22,.145],[2.16*i,.27,.001]])
+   rib(light,[[0,1.91,.052],[1.16*i,1.68,.042],[1.79*i,1.17,.03],[2.16*i,.27,.002]])
+  }
+  if(r===1){wing(0,1.97,-1,1.29);wing(0,1.88,-1,.86,light)}
+  if(r===3){
+   blade([[-.85,1.18,.001],[-.62,1.87,.17],[0,2.11,.26],[.83,2.03,.03]],dark)
+   for(let j=0;j<3;j++)blade([[.58+j*.39,1.99-j*.13,.11],[.4+j*.4,1.43-j*.19,.002]])
+  }
+  stone(0,2,.285)
+ }else if(k===5){
+  ball(g,dark,0,2,0,.74,.56,.52)
+  for(let i of both){
+   rib(edge,[[.39*i,2,.34],[.88*i,2,r===2?.73:.48],[1.04*i,2,.5]])
+   rib(light,[[.8*i,2,r===2?.7:.49],[.86*i,2,r===2?.74:.51]])
+   if(r===1)wing(.2*i,2.28,i,1.06)
+   if(r===3)blade([[.75*i,2.18,.19],[1.24*i,1.77,.14],[1.12*i,1.18,.001]])
+   stone(0,2,.24,i*.46)
+  }
+  if(r===2)stone(0,2.56,.23)
+ }else if(k===6){
+  blade([[0,2.78,.06],[0,3.23,r===2?.46:.23],[0,4.2,.002]])
+  for(let i of both){
+   if(r===1)blade([[0,2.81,.06],[i*.4,3,.12],[i*.54,3.86,.001]])
+   if(r===2)wing(0,2.85,i,.79,dark)
+   if(r===3)blade([[0,3.38,.025],[i*.4,3.12,.18],[i*.6,2.46,.001]])
+  }
+  stone(0,3.09,.2)
+ }else if(k===7){
+  for(let i of both){
+   blade([[0,.1*i,.055],[-.35,.68*i,.18],[-.32,1.22*i,.11],[.14,1.44*i,.03]],dark)
+   rib(light,[[0,.22*i,.04],[-.18,.71*i,.05],[-.23,1.18*i,.03],[.14,1.44*i,.026]])
+   if(r===1)for(let j=0;j<3;j++)blade([[-.23,(.4+.27*j)*i,.09],[-.7,(.58+.28*j)*i,.138],[-1.29+j*.11,(1.09+.34*j)*i,.001]],j===1?light:edge)
+   if(r===2)blade([[0,.21*i,.06],[-.76,.91*i,.28],[-.46,1.58*i,.19],[.14,1.44*i,.001]])
+   if(r===3)blade([[-.14,.33*i,.06],[-.76,.72*i,.18],[-.62,1.37*i,.14],[.26,1.9*i,.001]])
+   stone(.14,1.44*i,.11)
+  }
+  g.string=bone(g);g.nock=bone(g)
+  curl(g.nock,light,[[0,0,0,.031],[-1.78,0,0,.031]])
+  let tip=put(B.MeshBuilder.CreateCylinder('',{height:.46,diameterBottom:.21,diameterTop:0,tessellation:4},s),g.nock,-1.94,0,0,edge)
+  tip.rotation.z=pi/2;g.nock.setEnabled(false)
+ }else{
+  halo(2.46,1.03);stone(0,2.45,.29)
+  for(let i of both){
+   if(r===1)wing(.26*i,2.17,i,1.03)
+   if(r===2)blade([[0,1.91,.07],[.69*i,2.46,.19],[0,3.31,.001]])
+   if(r===3)blade([[0,1.89,.05],[.67*i,2.46,.175],[.62*i,2.96,.09],[.35*i,3.18,.001]])
+  }
+ }
+ return g
+}
+
 function forge(kind){
+ if(paths[kind].route)return awakened(kind,paths[kind].route)
  let g=bone(null)
  const box=(m,x,y,z,w,h,d,rz=0)=>{let a=put(B.MeshBuilder.CreateBox('',{width:w,height:h,depth:d},s),g,x,y,z,m);a.rotation.z=rz;return a}
  const rod=(m,y,h,r)=>put(B.MeshBuilder.CreateCylinder('',{height:h,diameter:r*2,tessellation:9},s),g,0,y,0,m)
@@ -437,7 +581,12 @@ function forge(kind){
 function rebuild(){
  for(let v of grips)v.g.dispose()
  grips.length=0
- if(!mode)return
+ if(!mode){
+  if(paths[0].route)for(let i of [0,1]){
+   let g=forge(0);g.parent=arms[i];g.position.y=-.47;grips.push({g,i})
+  }
+  return
+ }
  for(let i of mode===2?[0,1]:[0]){
   let g=forge(mode);g.parent=body;grips.push({g,i})
   if(mode===7)for(let j of [-1,1]){let line=put(B.MeshBuilder.CreateCylinder('',{height:1,diameter:.023,tessellation:5},s),g.string,0,0,0,snow);line.sign=j}
@@ -1317,11 +1466,11 @@ function strike(o,held=0){
    for(let arrowIndex=0;arrowIndex<(volley?5:1);arrowIndex++){
    let orb=bone(null)
    if(style===7){
-    curl(orb,wood,[[0,0,.61,.048],[0,0,-.55,.048]])
-    let arrow=put(B.MeshBuilder.CreateCylinder('',{height:.41,diameterBottom:.3,diameterTop:0,tessellation:4},s),orb,0,0,-.68,steel);arrow.rotation.x=-pi/2
+    curl(orb,route?regalia[route][2]:wood,[[0,0,.61,.048],[0,0,-.55,.048]])
+    let arrow=put(B.MeshBuilder.CreateCylinder('',{height:.41,diameterBottom:.3,diameterTop:0,tessellation:4},s),orb,0,0,-.68,route?regalia[route][1]:steel);arrow.rotation.x=-pi/2
     for(let i of [-1,1])ball(orb,gem,.084*i,0,.46,.076,.035,.21)
    }else if(style===8){
-    ball(orb,element?dye(colors[element]):gem,0,0,0,.32)
+    ball(orb,element?dye(colors[element]):route?regalia[route][2]:gem,0,0,0,.32)
     put(B.MeshBuilder.CreateTorus('',{diameter:.94,thickness:.062,tessellation:16},s),orb,0,0,0,trim).rotation.x=.78
    }else{let disk=forge(9);disk.parent=orb;disk.rotation.x=pi/2}
 
